@@ -2,7 +2,8 @@
 // (import แบบ relative + นามสกุล .js เพื่อให้ node รันได้โดยไม่ต้องผ่าน Vite)
 //
 // ไป-กลับ : ผู้ใช้ติ๊กกิจกรรมจาก BOOKABLE_ACTIVITIES ได้วันเดียว
-// พักค้าง  : ผู้ใช้เลือกรอบจาก OVERNIGHT_ROUNDS (+ อยู่ต่อถึงวันไหน) → ถือว่าร่วมทุกกิจกรรมจัดรถในวันที่พัก
+// พักค้าง  : ผู้ใช้เลือกรอบจาก OVERNIGHT_ROUNDS (+ มาถึง/อยู่ถึงวันไหน ถ้ารอบนั้นมีวันไม่บังคับ)
+//           → ถือว่าร่วมทุกกิจกรรมจัดรถในวันที่พัก
 //
 // องค์ประกอบค่ารถ (เลขข้อตามเอกสาร):
 //   1 ราคากลาง                 ต่อเที่ยว จุดออกรถ ↔ วัดพธก.
@@ -105,32 +106,40 @@ export function findRound(roundId) {
    return OVERNIGHT_ROUNDS.find(r => r.id === roundId) || null
 }
 
-// ตัวเลือก "อยู่ถึงวันไหน" ของรอบ = วันสุดท้ายที่บังคับ + วันที่อยู่ต่อได้แต่ละวัน
-export function roundEndOptions(round) {
-   return round ? [round.days[round.days.length - 1], ...round.optionalDays] : []
+// ตัวเลือก "มาถึงวันไหน" = วันที่มาก่อนได้ + วันแรกที่บังคับ (เรียงตามวัน)
+export function roundStartOptions(round) {
+   return round ? [...round.optionalBefore, round.days[0]] : []
 }
 
-// วันที่พักทั้งหมด (ตามปฏิทิน ต่อเนื่อง) ตั้งแต่วันแรกของรอบถึง endDay — endDay ว่าง = วันสุดท้ายที่บังคับ
-export function roundStayDays(round, endDay = null) {
+// ตัวเลือก "อยู่ถึงวันไหน" = วันสุดท้ายที่บังคับ + วันที่อยู่ต่อได้ (เรียงตามวัน)
+export function roundEndOptions(round) {
+   return round ? [round.days[round.days.length - 1], ...round.optionalAfter] : []
+}
+
+// วันที่พักทั้งหมด (ต่อเนื่องตามปฏิทิน) ตั้งแต่ startDay ถึง endDay
+// ค่าว่าง/ไม่อยู่ในตัวเลือก = ใช้วันแรก/วันสุดท้ายที่บังคับ
+export function roundStayDays(round, startDay = null, endDay = null) {
    if (!round) return []
-   const all = [...round.days, ...round.optionalDays]
-   const end = endDay && roundEndOptions(round).includes(endDay) ? endDay : round.days[round.days.length - 1]
-   return all.slice(0, all.indexOf(end) + 1)
+   const all = [...round.optionalBefore, ...round.days, ...round.optionalAfter]
+   const start = roundStartOptions(round).includes(startDay) ? startDay : round.days[0]
+   const end = roundEndOptions(round).includes(endDay) ? endDay : round.days[round.days.length - 1]
+   return all.slice(all.indexOf(start), all.indexOf(end) + 1)
 }
 
 // id กิจกรรมจัดรถทั้งหมดในวันที่พัก
-export function roundActivityIds(round, endDay = null) {
-   const stay = roundStayDays(round, endDay)
+export function roundActivityIds(round, startDay = null, endDay = null) {
+   const stay = roundStayDays(round, startDay, endDay)
    return BOOKABLE_ACTIVITIES.filter(a => stay.includes(a.date)).map(a => a.id)
 }
 
 // คืนข้อความ error ภาษาไทย หรือ null ถ้าเลือกครบ
-//   ไป-กลับ ใช้ activityIds · พักค้าง ใช้ roundId (+ roundEndDay)
-export function validateSelection({ mode, activityIds, roundId, roundEndDay = null }) {
+//   ไป-กลับ ใช้ activityIds · พักค้าง ใช้ roundId (+ roundStartDay / roundEndDay)
+export function validateSelection({ mode, activityIds, roundId, roundStartDay = null, roundEndDay = null }) {
    if (!mode) return 'กรุณาเลือกแบบการร่วมงาน'
    if (mode === MODE_OVERNIGHT) {
       const round = findRound(roundId)
       if (!round) return 'กรุณาเลือกรอบพักค้าง'
+      if (roundStartDay && !roundStartOptions(round).includes(roundStartDay)) return 'วันที่มาถึงไม่อยู่ในรอบนี้'
       if (roundEndDay && !roundEndOptions(round).includes(roundEndDay)) return 'วันที่อยู่ถึงไม่อยู่ในรอบนี้'
       return null
    }
@@ -198,13 +207,16 @@ function outOfAreaLine(day, origin, vehicleType, fuelPrice) {
  * @param mode        MODE_ROUND_TRIP | MODE_OVERNIGHT
  * @param activityIds ไป-กลับ: id ของกิจกรรมที่ติ๊ก
  * @param roundId     พักค้าง: id ใน OVERNIGHT_ROUNDS
- * @param roundEndDay พักค้าง: อยู่ถึงวันไหน (null = วันสุดท้ายที่บังคับ)
+ * @param roundStartDay พักค้าง: มาถึงวันไหน (null = วันแรกที่บังคับ)
+ * @param roundEndDay   พักค้าง: อยู่ถึงวันไหน (null = วันสุดท้ายที่บังคับ)
  */
-export function calculateFare({ origin, vehicleType, fuelPrice, mode, activityIds = [], roundId = null, roundEndDay = null }) {
+export function calculateFare({
+   origin, vehicleType, fuelPrice, mode, activityIds = [], roundId = null, roundStartDay = null, roundEndDay = null,
+}) {
    const cls = vehicleClassOf(vehicleType)
    const round = mode === MODE_OVERNIGHT ? findRound(roundId) : null
-   const stayDays = round ? roundStayDays(round, roundEndDay) : []
-   const days = groupByDay(round ? roundActivityIds(round, roundEndDay) : activityIds)
+   const stayDays = round ? roundStayDays(round, roundStartDay, roundEndDay) : []
+   const days = groupByDay(round ? roundActivityIds(round, roundStartDay, roundEndDay) : activityIds)
    const trips = mode === MODE_ROUND_TRIP ? days.length : 1
    const standardPrice = findStandardPrice(origin, vehicleType)
    const lines = []

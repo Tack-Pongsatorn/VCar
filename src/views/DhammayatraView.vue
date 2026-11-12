@@ -158,8 +158,21 @@
                   </label>
                </div>
 
-               <!-- รอบที่มีวันไม่บังคับ: ถามว่าอยู่ถึงวันไหน -->
-               <template v-if="selectedRound && selectedRound.optionalDays.length">
+               <!-- รอบที่มาก่อนได้ (เช่น รอบ 2–3 มาตั้งแต่ 1 ม.ค.): ถามว่ามาถึงวันไหน -->
+               <template v-if="selectedRound && selectedRound.optionalBefore.length">
+                  <p class="dy-subtitle">มาถึงวันไหน</p>
+                  <div class="dy-options" role="radiogroup" aria-label="มาถึงวันไหน">
+                     <label v-for="st in roundStartOptionsView" :key="st.date" class="dy-option"
+                        :class="{ 'is-selected': effectiveRoundStart === st.date }">
+                        <input v-model="roundStartSelect" type="radio" name="round-start" :value="st.date" class="dy-sr">
+                        <span class="dy-option__title">{{ st.title }}</span>
+                        <span class="dy-option__desc">{{ st.desc }}</span>
+                     </label>
+                  </div>
+               </template>
+
+               <!-- รอบที่อยู่ต่อได้: ถามว่าอยู่ถึงวันไหน (ตอนนี้ไม่มีรอบไหนใช้) -->
+               <template v-if="selectedRound && selectedRound.optionalAfter.length">
                   <p class="dy-subtitle">อยู่ถึงวันไหน</p>
                   <div class="dy-options" role="radiogroup" aria-label="อยู่ถึงวันไหน">
                      <label v-for="(end, k) in roundEndOptionsView" :key="end.date" class="dy-option"
@@ -312,6 +325,7 @@ import {
    findRound,
    findStandardPrice,
    roundEndOptions,
+   roundStartOptions,
    validateSelection,
    vehicleClassOf,
 } from '@/utils/dhammayatraFare'
@@ -341,7 +355,8 @@ const vehicleTypeSelect = ref(null)
 const modeSelect = ref(null)        // เลือกเองได้เมื่อราคากลางไม่เกินเกณฑ์ (หรือไม่มีราคากลาง)
 const activitySelect = ref([])      // ไป-กลับ: id กิจกรรมที่ติ๊ก (วันเดียว)
 const roundSelect = ref(null)       // พักค้าง: id รอบใน OVERNIGHT_ROUNDS
-const roundEndSelect = ref(null)    // พักค้าง: อยู่ถึงวันไหน (เฉพาะรอบที่มีวันไม่บังคับ; null = วันสุดท้ายที่บังคับ)
+const roundStartSelect = ref(null)  // พักค้าง: มาถึงวันไหน (เฉพาะรอบที่มาก่อนได้; null = วันแรกที่บังคับ)
+const roundEndSelect = ref(null)    // พักค้าง: อยู่ถึงวันไหน (เฉพาะรอบที่อยู่ต่อได้; null = วันสุดท้ายที่บังคับ)
 const viewedAt = ref(new Date())
 const resultEl = ref(null)
 const resultInView = ref(false)
@@ -460,18 +475,32 @@ function dayActivityText(iso, isArrival = false) {
 const roundViews = OVERNIGHT_ROUNDS.map(r => {
    const first = r.days[0]
    const last = r.days[r.days.length - 1]
-   const opt = r.optionalDays
+   const notes = []
+   if (r.optionalBefore.length) notes.push(`มาก่อนได้ตั้งแต่ ${dayNum(r.optionalBefore[0])} ม.ค. (ไม่บังคับ)`)
+   if (r.optionalAfter.length) notes.push(`อยู่ต่อได้ถึง ${r.optionalAfter.map(dayNum).join(', ')} ม.ค. (ไม่บังคับ)`)
    return {
       id: r.id,
       title: `รอบ ${dayNum(first)}–${dayNum(last)} มกราคม`,
       lines: r.days.map((d, i) => ({ date: d, dateLabel: shortDay(d), text: dayActivityText(d, i === 0) })),
-      optionalNote: opt.length
-         ? `อยู่ต่อได้ถึง ${opt.map(d => `${dayNum(d)}`).join(', ')} ม.ค. (ไม่บังคับ)`
-         : null,
+      optionalNote: notes.join(' · ') || null,
    }
 })
 
 const selectedRound = computed(() => (roundSelect.value ? findRound(roundSelect.value) : null))
+const effectiveRoundStart = computed(() => {
+   const opts = roundStartOptions(selectedRound.value)
+   return opts.includes(roundStartSelect.value) ? roundStartSelect.value : opts[opts.length - 1] || null
+})
+const roundStartOptionsView = computed(() => {
+   const opts = roundStartOptions(selectedRound.value)
+   return opts.map((d, k) => ({
+      date: d,
+      title: `มาถึงวันที่ ${dayNum(d)} มกราคม`,
+      desc: k === opts.length - 1
+         ? 'มาเฉพาะวันที่บังคับ'
+         : `มาก่อน ${opts.length - 1 - k} คืน · ${dayActivityText(d, true)}`,
+   }))
+})
 const effectiveRoundEnd = computed(() => {
    const opts = roundEndOptions(selectedRound.value)
    return opts.includes(roundEndSelect.value) ? roundEndSelect.value : opts[0] || null
@@ -484,8 +513,11 @@ const roundEndOptionsView = computed(() =>
    }))
 )
 
-// เปลี่ยนรอบ → กลับไปเริ่มที่วันสุดท้ายที่บังคับ
-watch(roundSelect, () => { roundEndSelect.value = null })
+// เปลี่ยนรอบ → กลับไปเป็นวันที่บังคับ (ไม่มาก่อน / ไม่อยู่ต่อ)
+watch(roundSelect, () => {
+   roundStartSelect.value = null
+   roundEndSelect.value = null
+})
 
 const selectionError = computed(() => {
    // ยังไม่เริ่มเลือก ไม่ต้องขึ้น error — ตัวเลือกบนจอบอกอยู่แล้วว่าต้องทำอะไร
@@ -499,6 +531,7 @@ const selection = computed(() => ({
    mode: effectiveMode.value,
    activityIds: activitySelect.value,
    roundId: roundSelect.value,
+   roundStartDay: effectiveRoundStart.value,
    roundEndDay: effectiveRoundEnd.value,
 }))
 
