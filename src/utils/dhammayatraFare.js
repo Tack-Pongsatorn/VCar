@@ -8,14 +8,18 @@
 // องค์ประกอบค่ารถ (เลขข้อตามเอกสาร):
 //   1 ราคากลาง                 ต่อเที่ยว จุดออกรถ ↔ วัดพธก.
 //   2 ค่าน้ำมันที่เพิ่มขึ้น          ต่อเที่ยว จากระยะทางมาวัดพธก.
-//   3 ค่าวิ่งรถออกนอกพื้นที่        ต่อวัน (ไป-กลับ) จากสถานที่ที่ไกลที่สุดของวันนั้นเทียบกับวัด
+//   3 ค่าวิ่งรถออกนอกพื้นที่        ต่อเที่ยว — ไป-กลับ (3.1): (ไปที่จัดงานไกลสุดของวัน − มาวัด) × 2
+//                               พักค้าง (3.2): (ไปที่จัดงาน + ที่จัดงานมาวัด − มาวัด) ไม่คูณ 2 ใช้แห่งที่อ้อมมากสุดในรอบ
 //                               — ไม่คิดใน NO_OUT_OF_AREA_PROVINCES, กิจกรรมในวัด = 0
 //   4 ค่าพักค้าง                 ต่อคืน (พักค้าง) จำนวนคืน = จำนวนวันในรอบที่พัก − 1 (วันติดกันตามปฏิทิน)
-//   5 ค่าวิ่ง วัดพธก. → ที่จัดงาน    ต่อวัน (พักค้าง) เฉพาะวันที่มีกิจกรรมนอกวัด
+//   5 ค่าวิ่ง วัดพธก. → ที่จัดงาน    เหมาครั้งเดียวต่อรอบ (พักค้าง) ถ้ารอบนั้นมีกิจกรรมนอกวัด — ไม่ใช่ต่อวัน (2026-11-13)
 //   6 ร่วม 2 กิจกรรมในวันเดียว      ต่อวันที่มีตั้งแต่ 2 กิจกรรม (ไป-กลับ: ที่ติ๊ก / พักค้าง: ในตาราง)
 //
-// ไป-กลับ : เลือกได้ ROUND_TRIP_MAX_DAYS (1) วัน = 1 เที่ยว → 1 + 2 + 3 + 6
-// พักค้าง  : มาเที่ยวเดียวแล้วพักที่วัดพธก. → 1 + 2 + 4 × คืน + 5 × วันที่ออกนอกวัด + 6
+// ผู้ขอฟีเจอร์กำหนด 2026-11-13: "รถไป-กลับ ค่ารถประกอบด้วยข้อ 1, 2 และ 3 / รถพักค้าง ข้อ 1, 2, 3, 4, 5 และ 6"
+// แล้วแก้ทีหลังวันเดียวกัน: "รถไปกลับ ถ้าไป 2 กิจกรรม จะได้ค่าร่วมงาน 2 กิจกรรมด้วย"
+// ไป-กลับ : เลือกได้ ROUND_TRIP_MAX_DAYS (1) วัน = 1 เที่ยว → 1 + 2 + 3 (+ 6 ถ้าติ๊ก 2 กิจกรรมในวันนั้น)
+// พักค้าง  : มาเที่ยวเดียวแล้วพักที่วัดพธก. → 1 + 2 + 3 + 4 × คืน + 5 + 6 × วันที่มี 2 กิจกรรม
+//           ข้อ 3 คิดครั้งเดียวต่อเที่ยว (เหมือนข้อ 1, 2) จากสถานที่ที่ไกลที่สุดในรอบที่พัก — สมมติฐาน ยังไม่ได้ยืนยัน
 
 import {
    FUEL_RATES,
@@ -27,6 +31,7 @@ import {
    FLAT_RATES,
    FUEL_BASE_PRICE,
    NO_OUT_OF_AREA_PROVINCES,
+   NO_OUT_OF_AREA_VENUES,
    OUT_OF_AREA_FUEL_PRICE_MODE,
    OVERNIGHT_ROUNDS,
    ROUND_TRIP_MAX_DAYS,
@@ -35,6 +40,8 @@ import {
    VEHICLE_CLASS,
    VENUES,
    VENUE_AT_WAT,
+   VENUE_DISTANCE_FROM,
+   VENUE_TO_WAT_KM,
 } from '../config/dhammayatra.js'
 
 export const MODE_ROUND_TRIP = 'roundtrip'
@@ -66,7 +73,8 @@ export function buildOrigins(priceRows, distanceRows) {
          prices: Object.fromEntries(Object.entries(STANDARD_PRICE_COLUMN).map(([type, col]) => [type, p[col] ?? null])),
          toWat: p.toWat ?? d?.toWat ?? null,
       }
-      VENUE_KEYS.forEach(v => { origin[v] = d?.[v] ?? null })
+      // สถานที่ใน VENUE_DISTANCE_FROM ยืมระยะทางของอีกแห่ง (เช่น วัดสองพี่น้อง ใช้ของโลตัสแลนด์)
+      VENUE_KEYS.forEach(v => { origin[v] = d?.[VENUE_DISTANCE_FROM[v] ?? v] ?? null })
       return origin
    })
 }
@@ -157,14 +165,25 @@ function fmt(n) {
 }
 
 const isAtWat = a => a.venue === VENUE_AT_WAT
+// ข้อ 5: กิจกรรมที่ต้องวิ่งรถจากวัดออกไป — ไม่นับวัดพระธรรมกาย และสถานที่ใน NO_OUT_OF_AREA_VENUES (ถนนสีขาว)
+const needsWatToVenue = a => !isAtWat(a) && !NO_OUT_OF_AREA_VENUES.includes(a.venue)
 
-// ข้อ 3 ของ 1 วัน: ค่าน้ำมันของระยะที่วิ่งเกินวัดพธก. ไปยังสถานที่ที่ไกลที่สุดของวันนั้น
-function outOfAreaLine(day, origin, vehicleType, fuelPrice) {
-   const venueNames = [...new Set(day.activities.map(a => VENUES[a.venue]))].join(' + ')
-   const label = `ค่าวิ่งรถออกนอกพื้นที่ — ${formatThaiDate(day.date)} (${venueNames})`
-   const outside = [...new Set(day.activities.filter(a => !isAtWat(a)).map(a => a.venue))]
+// ข้อ 3 ของ 1 เที่ยว: ค่าน้ำมันของระยะที่วิ่งเกินวัดพธก. ไปยังสถานที่ที่ไกลที่สุดในกิจกรรมที่ให้มา
+// (ไป-กลับ = กิจกรรมของวันที่เลือก, พักค้าง = กิจกรรมทุกวันในรอบที่พัก)
+function outOfAreaLine(when, activities, origin, vehicleType, fuelPrice) {
+   const venueNames = [...new Set(activities.map(a => VENUES[a.venue]))].join(' + ')
+   const label = `ค่าวิ่งรถออกนอกพื้นที่ — ${when} (${venueNames})`
+   // สถานที่ที่ไม่คิดข้อ 3: วัดพระธรรมกาย + NO_OUT_OF_AREA_VENUES (ถนนสีขาว)
+   const exempt = [...new Set(activities.filter(a => !isAtWat(a) && NO_OUT_OF_AREA_VENUES.includes(a.venue)).map(a => a.venue))]
+   const outside = [...new Set(activities.filter(a => !isAtWat(a) && !exempt.includes(a.venue)).map(a => a.venue))]
    if (outside.length === 0) {
-      return { no: 3, label, amount: 0, formula: 'จัดที่วัดพระธรรมกาย ไม่มีระยะทางเพิ่ม' }
+      const formula = exempt.length === 0
+         ? 'ไม่มีค่าวิ่งรถออกนอกพื้นที่ เนื่องจากจัดที่วัดพระธรรมกาย'
+         : `ไม่มีค่าวิ่งรถออกนอกพื้นที่ สำหรับกิจกรรมที่${[
+            ...(activities.some(isAtWat) ? [VENUES[VENUE_AT_WAT]] : []),
+            ...exempt.map(v => VENUES[v]),
+         ].join(' และ')}`
+      return { no: 3, label, amount: 0, formula }
    }
    const venueKms = outside.map(v => origin[v])
    if (origin.toWat === null || venueKms.some(km => km === null || km === undefined)) {
@@ -183,8 +202,20 @@ function outOfAreaLine(day, origin, vehicleType, fuelPrice) {
    }
    const venueKm = Math.max(...venueKms)
    const extraKm = venueKm - origin.toWat
+   // มีหลายสถานที่ → บอกว่าใช้ที่ไหน (ที่ไกลที่สุด) · ถ้ายืมระยะทางของที่อื่น บอกไว้ด้วยให้ตรวจได้
+   const farVenue = outside[venueKms.indexOf(venueKm)]
+   const borrowed = VENUE_DISTANCE_FROM[farVenue] ? ` (ใช้ระยะทางของ${VENUES[VENUE_DISTANCE_FROM[farVenue]]})` : ''
+   const farthest = outside.length > 1 ? `ไกลสุดคือ ${VENUES[farVenue]}${borrowed} · `
+      : borrowed ? `${VENUES[farVenue]}${borrowed} · ` : ''
    if (extraKm <= 0) {
-      return { no: 3, label, amount: 0, formula: `ที่จัดงาน (${fmt(venueKm)} กม.) ไม่ไกลกว่าวัดพธก. (${fmt(origin.toWat)} กม.)` }
+      // ข้อความตามที่ผู้ขอฟีเจอร์กำหนด (2026-11-13) + ตัวเลขระยะทางในวงเล็บ
+      return {
+         no: 3,
+         label,
+         amount: 0,
+         formula: `${farthest}ไม่มีค่าวิ่งรถออกนอกพื้นที่ เนื่องจากระยะทางจากจุดออกรถไปพื้นที่จัดงาน (${fmt(venueKm)} กม.)`
+            + ` ไม่มากกว่าระยะทางจากจุดออกรถไปวัดพระธรรมกาย (${fmt(origin.toWat)} กม.)`,
+      }
    }
    const kmL = FUEL_RATES[vehicleType]
    const full = OUT_OF_AREA_FUEL_PRICE_MODE === 'full'
@@ -196,8 +227,84 @@ function outOfAreaLine(day, origin, vehicleType, fuelPrice) {
       no: 3,
       label,
       amount,
-      formula: `(${fmt(venueKm)} − ${fmt(origin.toWat)}) กม. × 2 ÷ ${kmL} กม./ลิตร × ${priceText} บาท`,
+      formula: `${farthest}(${fmt(venueKm)} − ${fmt(origin.toWat)}) กม. × 2 ÷ ${kmL} กม./ลิตร × ${priceText} บาท`,
    }
+}
+
+// ระยะจากพื้นที่จัดงานมาวัดพธก. (สถานที่ที่ยืมระยะของที่อื่น เช่น วัดสองพี่น้อง ใช้ของโลตัสแลนด์ด้วย)
+function venueToWatKm(venue) {
+   const km = VENUE_TO_WAT_KM[VENUE_DISTANCE_FROM[venue] ?? venue]
+   return Number.isFinite(km) ? km : null
+}
+
+// ค่าน้ำมันของระยะทางเที่ยวเดียว (ไม่คูณ 2) ตาม OUT_OF_AREA_FUEL_PRICE_MODE
+function oneWayFuelCost(vehicleType, km, fuelPrice) {
+   const perLiter = OUT_OF_AREA_FUEL_PRICE_MODE === 'full' ? fuelPrice : fuelPrice - FUEL_BASE_PRICE
+   if (perLiter <= 0) return 0
+   return Math.ceil(km / FUEL_RATES[vehicleType] * perLiter)
+}
+
+// ข้อ 3 ของพักค้าง (เอกสารข้อ 3.2, ผู้ขอฟีเจอร์ส่งมา 2026-11-20):
+//   (จุดออกรถ → พื้นที่จัดงาน + พื้นที่จัดงาน → วัดพธก. − จุดออกรถ → วัดพธก.) ÷ กม./ลิตร × ราคาน้ำมัน (ไม่คูณ 2)
+//   = ระยะที่อ้อมไปพื้นที่จัดงานก่อนเข้าวัด (มาเที่ยวเดียวแล้วพักที่วัด ขากลับออกจากวัดตรงอยู่ในราคากลางแล้ว)
+//   รอบที่มีหลายพื้นที่จัดงาน ใช้แห่งที่อ้อมมากที่สุด (สมมติฐาน ต่อจากกติกา "ไกลสุด" ของไป-กลับ)
+function overnightOutOfAreaLine(when, activities, origin, vehicleType, fuelPrice) {
+   const venueNames = [...new Set(activities.map(a => VENUES[a.venue]))].join(' + ')
+   const label = `ค่าวิ่งรถออกนอกพื้นที่ — ${when} (${venueNames})`
+   const exempt = [...new Set(activities.filter(a => !isAtWat(a) && NO_OUT_OF_AREA_VENUES.includes(a.venue)).map(a => a.venue))]
+   const outside = [...new Set(activities.filter(a => !isAtWat(a) && !exempt.includes(a.venue)).map(a => a.venue))]
+   if (outside.length === 0) {
+      const formula = exempt.length === 0
+         ? 'ไม่มีค่าวิ่งรถออกนอกพื้นที่ เนื่องจากจัดที่วัดพระธรรมกาย'
+         : `ไม่มีค่าวิ่งรถออกนอกพื้นที่ สำหรับกิจกรรมที่${[
+            ...(activities.some(isAtWat) ? [VENUES[VENUE_AT_WAT]] : []),
+            ...exempt.map(v => VENUES[v]),
+         ].join(' และ')}`
+      return { no: 3, label, amount: 0, formula }
+   }
+   if (origin.toWat === null) {
+      return { no: 3, label, amount: null, formula: 'ไม่มีข้อมูลระยะทางมาวัดพธก. จากจุดออกรถนี้' }
+   }
+   const missingVenue = outside.filter(v => origin[v] === null || origin[v] === undefined).map(v => VENUES[v])
+   if (missingVenue.length) {
+      return { no: 3, label, amount: null, formula: `ไม่มีข้อมูลระยะทางไป${missingVenue.join(', ')}จากจุดออกรถนี้` }
+   }
+   const missingBack = outside.filter(v => venueToWatKm(v) === null).map(v => VENUES[v])
+   if (missingBack.length) {
+      return { no: 3, label, amount: null, formula: `ไม่มีข้อมูลระยะทางจาก${missingBack.join(', ')}มาวัดพธก.` }
+   }
+   if (fuelPrice === null) {
+      return { no: 3, label, amount: null, formula: 'ยังไม่ได้ราคาน้ำมัน' }
+   }
+   const options = outside.map(v => ({ v, there: origin[v], back: venueToWatKm(v), detour: origin[v] + venueToWatKm(v) - origin.toWat }))
+   const best = options.reduce((a, b) => (b.detour > a.detour ? b : a))
+   const borrowed = VENUE_DISTANCE_FROM[best.v] ? ` (ใช้ระยะทางของ${VENUES[VENUE_DISTANCE_FROM[best.v]]})` : ''
+   const which = outside.length > 1 ? `คิดจาก ${VENUES[best.v]}${borrowed} ซึ่งอ้อมมากที่สุดในรอบ · `
+      : borrowed ? `${VENUES[best.v]}${borrowed} · ` : ''
+   const parts = `(${fmt(best.there)} + ${fmt(best.back)} − ${fmt(origin.toWat)}) กม.`
+   if (best.detour <= 0) {
+      return {
+         no: 3,
+         label,
+         amount: 0,
+         formula: `${which}ไม่มีค่าวิ่งรถออกนอกพื้นที่ เนื่องจากระยะทางจากจุดออกรถไปพื้นที่จัดงานแล้วมาวัด ${parts}`
+            + ' ไม่มากกว่าระยะทางจากจุดออกรถมาวัดพระธรรมกาย',
+      }
+   }
+   const priceText = OUT_OF_AREA_FUEL_PRICE_MODE === 'full' ? `${fmt(fuelPrice)}` : `(${fmt(fuelPrice)} − ${FUEL_BASE_PRICE})`
+   return {
+      no: 3,
+      label,
+      amount: oneWayFuelCost(vehicleType, best.detour, fuelPrice),
+      formula: `${which}${parts} ÷ ${FUEL_RATES[vehicleType]} กม./ลิตร × ${priceText} บาท`,
+   }
+}
+
+function dayRangeText(isoDays) {
+   const d = iso => Number(iso.slice(8))
+   const first = d(isoDays[0])
+   const last = d(isoDays[isoDays.length - 1])
+   return first === last ? `${first} ม.ค.` : `รอบ ${first}–${last} ม.ค.`
 }
 
 /**
@@ -248,20 +355,25 @@ export function calculateFare({
       })
    }
 
+   // ข้อ 3 ค่าวิ่งรถออกนอกพื้นที่ — ทั้งไป-กลับและพักค้าง
+   if (NO_OUT_OF_AREA_PROVINCES.includes(origin.province)) {
+      // กทม./ปริมณฑล ไม่คิดข้อ 3 — แสดงบรรทัดเดียวพร้อมเหตุผล ให้ผู้ใช้รู้ว่าไม่ได้ตกหล่น
+      lines.push({
+         no: 3,
+         label: 'ค่าวิ่งรถออกนอกพื้นที่',
+         amount: 0,
+         formula: `ไม่คิดสำหรับจุดออกรถใน ${NO_OUT_OF_AREA_PROVINCES.join(' ')}`,
+      })
+   } else if (mode === MODE_ROUND_TRIP) {
+      // 1 บรรทัดต่อวัน (ไป-กลับเลือกได้วันเดียว จึงมีบรรทัดเดียว)
+      days.forEach(day => lines.push(outOfAreaLine(formatThaiDate(day.date), day.activities, origin, vehicleType, fuelPrice)))
+   } else if (days.length) {
+      // พักค้าง: มาเที่ยวเดียว → คิดครั้งเดียว ตามสูตรข้อ 3.2 (ระยะที่อ้อมไปพื้นที่จัดงานก่อนเข้าวัด)
+      lines.push(overnightOutOfAreaLine(dayRangeText(stayDays), days.flatMap(d => d.activities), origin, vehicleType, fuelPrice))
+   }
+
    let nights = 0
-   if (mode === MODE_ROUND_TRIP) {
-      if (NO_OUT_OF_AREA_PROVINCES.includes(origin.province)) {
-         // กทม./ปริมณฑล ไม่คิดข้อ 3 — แสดงบรรทัดเดียวพร้อมเหตุผล ให้ผู้ใช้รู้ว่าไม่ได้ตกหล่น
-         lines.push({
-            no: 3,
-            label: 'ค่าวิ่งรถออกนอกพื้นที่',
-            amount: 0,
-            formula: `ไม่คิดสำหรับจุดออกรถใน ${NO_OUT_OF_AREA_PROVINCES.join(' ')}`,
-         })
-      } else {
-         days.forEach(day => lines.push(outOfAreaLine(day, origin, vehicleType, fuelPrice)))
-      }
-   } else {
+   if (mode === MODE_OVERNIGHT) {
       // ข้อ 4 ค่าพักค้าง: จำนวนคืน = จำนวนวันในรอบที่พัก − 1 (ผู้ขอยืนยัน "วัน − 1" 2026-11-12; วันในรอบติดกันตามปฏิทิน
       // จึงเท่ากับคืนจริง — นับรวมวันที่ไม่มีกิจกรรม เช่น 1 ม.ค. วันเดินทางมาถึง และ 23 ม.ค. วันว่าง)
       nights = Math.max(stayDays.length - 1, 0)
@@ -273,26 +385,32 @@ export function calculateFare({
             formula: `${fmt(FLAT_RATES.overnight[cls])} บาท × ${nights} คืน`,
          })
       }
-      // ข้อ 5 ค่าวิ่งจากวัดพธก. ไปที่จัดงาน — เฉพาะวันที่มีกิจกรรมนอกวัด
-      const outDays = days.filter(d => d.activities.some(a => !isAtWat(a))).length
-      if (outDays > 0) {
+      // ข้อ 5 ค่าวิ่งจากวัดพธก. ไปที่จัดงาน — เหมาครั้งเดียวต่อรอบ ถ้ารอบนั้นมีกิจกรรมนอกวัด
+      // (ถนนสีขาวไม่นับ → รอบ 30–31 ไม่ได้ข้อ 5 ผู้ขอฟีเจอร์ยืนยัน 2026-11-13)
+      // (ผู้ขอฟีเจอร์แจ้ง 2026-11-13: "500 บาท ไม่ใช่ 500 บาท × 2 วัน")
+      if (days.some(d => d.activities.some(needsWatToVenue))) {
          lines.push({
             no: 5,
             label: 'ค่าวิ่งรถ วัดพธก. → ที่จัดงาน',
-            amount: FLAT_RATES.watToVenue[cls] * outDays,
-            formula: `${fmt(FLAT_RATES.watToVenue[cls])} บาท × ${outDays} วัน`,
+            amount: FLAT_RATES.watToVenue[cls],
+            formula: `${fmt(FLAT_RATES.watToVenue[cls])} บาท`,
          })
       }
    }
 
-   // ข้อ 6 วันที่มีตั้งแต่ 2 กิจกรรม (ไป-กลับ: ที่ติ๊ก / พักค้าง: กิจกรรมจัดรถทั้งหมดของวันนั้น)
+   // ข้อ 6 วันที่มีตั้งแต่ 2 กิจกรรม — ไป-กลับ: กิจกรรมที่ติ๊กในวันนั้น
+   // (ผู้ขอฟีเจอร์แจ้ง 2026-11-13 "รถไปกลับ ถ้าไป 2 กิจกรรม จะได้ค่าร่วมงาน 2 กิจกรรมด้วย")
+   // · พักค้าง: กิจกรรมจัดรถทั้งหมดในตารางของวันที่พัก (ถือว่าร่วมทุกกิจกรรม)
    const multiDays = days.filter(d => d.activities.length >= 2)
    if (multiDays.length) {
       lines.push({
          no: 6,
          label: 'ค่าร่วมงาน 2 กิจกรรมในวันเดียวกัน',
          amount: FLAT_RATES.twoActivitiesSameDay[cls] * multiDays.length,
-         formula: `${fmt(FLAT_RATES.twoActivitiesSameDay[cls])} บาท × ${multiDays.length} วัน (${multiDays.map(d => formatThaiDate(d.date)).join(', ')})`,
+         // วันเดียวเขียนแค่ "500 บาท (6 ม.ค. 70)" ไม่มี "× 1 วัน" (ผู้ขอฟีเจอร์แจ้ง 2026-11-13)
+         formula: `${fmt(FLAT_RATES.twoActivitiesSameDay[cls])} บาท`
+            + (multiDays.length > 1 ? ` × ${multiDays.length} วัน` : '')
+            + ` (${multiDays.map(d => formatThaiDate(d.date)).join(', ')})`,
       })
    }
 

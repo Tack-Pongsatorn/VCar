@@ -2,9 +2,10 @@
    <div class="dy">
       <header class="dy-header">
          <div class="dy-wrap">
-            <p class="dy-eyebrow">งานธรรมยาตรา 2570</p>
-            <h1 class="dy-title">คำนวณค่ารถที่เบิกได้</h1>
-            <p class="dy-lead">{{ SCHEDULE_TITLE }}</p>
+            <p class="dy-badge">งาน{{ LEAD_PARTS[0] }}</p>
+            <!-- แบ่งคำเป็นก้อน ให้จอแคบตัดบรรทัดตรงรอยต่อ ไม่เหลือ "ได้" ตกบรรทัดเดียว -->
+            <h1 class="dy-title"><span class="dy-keep">คำนวณค่ารถ</span><span class="dy-keep">ที่เบิกได้</span></h1>
+            <p class="dy-lead">{{ LEAD_PARTS[1] }}</p>
          </div>
       </header>
 
@@ -147,42 +148,48 @@
             <!-- พักค้าง: เลือกรอบ (ร่วมทุกกิจกรรมในวันที่พัก) -->
             <template v-else-if="effectiveMode === MODE_OVERNIGHT">
                <div class="dy-options" role="radiogroup" aria-label="รอบพักค้าง">
-                  <label v-for="r in roundViews" :key="r.id" class="dy-option"
-                     :class="{ 'is-selected': roundSelect === r.id }">
-                     <input v-model="roundSelect" type="radio" name="round" :value="r.id" class="dy-sr">
-                     <span class="dy-option__title">{{ r.title }}</span>
-                     <span v-for="line in r.lines" :key="line.date" class="dy-option__desc dy-round__line">
-                        <strong>{{ line.dateLabel }}</strong> {{ line.text }}
-                     </span>
-                     <span v-if="r.optionalNote" class="dy-option__desc dy-round__optional">{{ r.optionalNote }}</span>
-                  </label>
+                  <template v-for="r in roundViews" :key="r.id">
+                     <label class="dy-option" :class="{ 'is-selected': roundSelect === r.id }">
+                        <input v-model="roundSelect" type="radio" name="round" :value="r.id" class="dy-sr">
+                        <span class="dy-option__title">{{ r.title }}</span>
+                        <span v-for="line in r.lines" :key="line.date" class="dy-option__desc dy-round__line">
+                           <strong>{{ line.dateLabel }}</strong> {{ line.text }}
+                        </span>
+                        <span v-if="r.optionalNote" class="dy-option__desc dy-round__optional">{{ r.optionalNote }}</span>
+                     </label>
+
+                     <!-- คำถามวันที่ของรอบที่เลือก: ขึ้นต่อจากการ์ดรอบนั้นทันที (เดิมอยู่ท้ายรายการ 7 รอบ ผู้ใช้อาจไม่เลื่อนลงไปเห็น)
+                          และต้องเลือกเอง ไม่มีค่าเริ่ม — ผู้ขอ: "มองไม่ชัดนึกว่าไม่ใช่หัวข้อ คนอาจจะลืมเลือกได้" -->
+                     <div v-if="roundSelect === r.id && selectedRound.optionalBefore.length" class="dy-ask"
+                        :class="{ 'is-pending': !effectiveRoundStart }">
+                        <p id="dy-ask-start" class="dy-ask__title">มาถึงวัดวันไหน</p>
+                        <p v-if="!effectiveRoundStart" class="dy-ask__hint">ยังไม่ได้เลือก — เลือก 1 ข้อ ระบบจึงจะคำนวณค่ารถให้</p>
+                        <div class="dy-options" role="radiogroup" aria-labelledby="dy-ask-start">
+                           <label v-for="st in roundStartOptionsView" :key="st.date" class="dy-option"
+                              :class="{ 'is-selected': effectiveRoundStart === st.date }">
+                              <input v-model="roundStartSelect" type="radio" name="round-start" :value="st.date" class="dy-sr">
+                              <span class="dy-option__title">{{ st.title }}</span>
+                              <span class="dy-option__desc">{{ st.desc }}</span>
+                           </label>
+                        </div>
+                     </div>
+
+                     <!-- รอบที่อยู่ต่อได้: ถามว่าอยู่ถึงวันไหน (ตอนนี้ไม่มีรอบไหนใช้) -->
+                     <div v-if="roundSelect === r.id && selectedRound.optionalAfter.length" class="dy-ask"
+                        :class="{ 'is-pending': !effectiveRoundEnd }">
+                        <p id="dy-ask-end" class="dy-ask__title">อยู่ถึงวันไหน</p>
+                        <p v-if="!effectiveRoundEnd" class="dy-ask__hint">ยังไม่ได้เลือก — เลือก 1 ข้อ ระบบจึงจะคำนวณค่ารถให้</p>
+                        <div class="dy-options" role="radiogroup" aria-labelledby="dy-ask-end">
+                           <label v-for="(end, k) in roundEndOptionsView" :key="end.date" class="dy-option"
+                              :class="{ 'is-selected': effectiveRoundEnd === end.date }">
+                              <input v-model="roundEndSelect" type="radio" name="round-end" :value="end.date" class="dy-sr">
+                              <span class="dy-option__title">{{ end.title }}</span>
+                              <span class="dy-option__desc">{{ k === 0 ? 'มาเฉพาะวันที่บังคับ' : end.desc }}</span>
+                           </label>
+                        </div>
+                     </div>
+                  </template>
                </div>
-
-               <!-- รอบที่มาก่อนได้ (เช่น รอบ 2–3 มาตั้งแต่ 1 ม.ค.): ถามว่ามาถึงวันไหน -->
-               <template v-if="selectedRound && selectedRound.optionalBefore.length">
-                  <p class="dy-subtitle">มาถึงวันไหน</p>
-                  <div class="dy-options" role="radiogroup" aria-label="มาถึงวันไหน">
-                     <label v-for="st in roundStartOptionsView" :key="st.date" class="dy-option"
-                        :class="{ 'is-selected': effectiveRoundStart === st.date }">
-                        <input v-model="roundStartSelect" type="radio" name="round-start" :value="st.date" class="dy-sr">
-                        <span class="dy-option__title">{{ st.title }}</span>
-                        <span class="dy-option__desc">{{ st.desc }}</span>
-                     </label>
-                  </div>
-               </template>
-
-               <!-- รอบที่อยู่ต่อได้: ถามว่าอยู่ถึงวันไหน (ตอนนี้ไม่มีรอบไหนใช้) -->
-               <template v-if="selectedRound && selectedRound.optionalAfter.length">
-                  <p class="dy-subtitle">อยู่ถึงวันไหน</p>
-                  <div class="dy-options" role="radiogroup" aria-label="อยู่ถึงวันไหน">
-                     <label v-for="(end, k) in roundEndOptionsView" :key="end.date" class="dy-option"
-                        :class="{ 'is-selected': effectiveRoundEnd === end.date }">
-                        <input v-model="roundEndSelect" type="radio" name="round-end" :value="end.date" class="dy-sr">
-                        <span class="dy-option__title">{{ end.title }}</span>
-                        <span class="dy-option__desc">{{ k === 0 ? 'มาเฉพาะวันที่บังคับ' : end.desc }}</span>
-                     </label>
-                  </div>
-               </template>
             </template>
 
             <!-- ไป-กลับ: ติ๊กกิจกรรมได้วันเดียว -->
@@ -202,7 +209,7 @@
                      <span class="dy-check__box" aria-hidden="true"><i class="mdi mdi-check"></i></span>
                      <span class="dy-check__text">
                         <span class="dy-check__title">{{ a.name }}</span>
-                        <span class="dy-check__desc">{{ VENUES[a.venue] }}</span>
+                        <span class="dy-check__desc">{{ a.route || VENUES[a.venue] }}</span>
                      </span>
                   </label>
                </div>
@@ -276,7 +283,12 @@
                </ol>
                <p class="dy-details__foot">
                   ค่าน้ำมันที่เพิ่มขึ้น คิดเฉพาะส่วนที่ราคาน้ำมันเกิน {{ FUEL_BASE_PRICE }} บาท/ลิตร ·
-                  ค่าวิ่งรถออกนอกพื้นที่ คิดจากระยะทางที่พื้นที่จัดงานไกลกว่าวัดพระธรรมกาย
+                  <template v-if="effectiveMode === MODE_OVERNIGHT">
+                     ค่าวิ่งรถออกนอกพื้นที่ คิดจากระยะทางที่อ้อมไปพื้นที่จัดงานก่อนเข้าวัดพระธรรมกาย (เที่ยวเดียว)
+                  </template>
+                  <template v-else>
+                     ค่าวิ่งรถออกนอกพื้นที่ คิดจากระยะทางที่พื้นที่จัดงานไกลกว่าวัดพระธรรมกาย (ไป-กลับ)
+                  </template>
                </p>
             </details>
 
@@ -306,6 +318,7 @@
 import {
    BOOKABLE_ACTIVITIES,
    DAY_NOTES,
+   EXCLUDED_PROVINCES,
    FUEL_BASE_PRICE,
    OVERNIGHT_ROUNDS,
    POINT_FIRST_PROVINCES,
@@ -333,6 +346,8 @@ import { VEHICLE_TYPES } from '@/utils/fuel'
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 
 const PAGE_TITLE = 'คำนวณค่ารถงานธรรมยาตรา'
+// "ธรรมยาตราปีที่ 15" (ป้ายสีดาวเรือง) | "วันที่ 2–31 มกราคม 2570" (บรรทัดวันที่ใต้หัวเรื่อง)
+const LEAD_PARTS = SCHEDULE_TITLE.split(/ (?=วันที่)/)
 
 // ชื่อหัวข้อในตารางผลลัพธ์ (ตามเลขข้อในตัวคำนวณ) — ใช้คำที่ผู้ใช้อ่านเข้าใจ ไม่อ้างเลขข้อของเอกสาร
 const GROUP_LABELS = {
@@ -344,6 +359,7 @@ const GROUP_LABELS = {
    6: 'ค่าร่วมงาน 2 กิจกรรมในวันเดียว',
 }
 // ข้อที่วิธีคิดสั้นพอจะโชว์ใต้หัวข้อได้เลย (ข้อ 2, 3 ยาว ดูใน "วิธีคำนวณ")
+// ข้อ 3 ที่เป็น 0 ก็ไม่โชว์คำอธิบายใต้หัวข้อ — ผู้ขอให้อธิบายใน "ดูวิธีคำนวณ" (2026-11-13)
 const SHORT_FORMULA_GROUPS = [1, 4, 5, 6]
 
 const diesel = useDieselStore()
@@ -361,7 +377,8 @@ const viewedAt = ref(new Date())
 const resultEl = ref(null)
 const resultInView = ref(false)
 
-const origins = buildOrigins(standardPrices, distances)
+// กทม. และปริมณฑล (EXCLUDED_PROVINCES) ไม่มีให้เลือก
+const origins = buildOrigins(standardPrices, distances).filter(o => !EXCLUDED_PROVINCES.includes(o.province))
 
 const byThai = (a, b) => a.localeCompare(b, 'th')
 const provinces = [...new Set(origins.map(o => o.province))].sort(byThai)
@@ -459,17 +476,13 @@ const dayNum = (iso) => Number(iso.slice(8))
 const shortDay = (iso) => new Intl.DateTimeFormat('th-TH', { weekday: 'short', day: 'numeric', month: 'short' })
    .format(new Date(`${iso}T00:00:00`))
 
-// กิจกรรมจัดรถของแต่ละวัน เป็นข้อความสั้น เช่น "สังฆทาน, จุดประทีป (โลตัสแลนด์)"
+// กิจกรรมจัดรถของแต่ละวัน เป็นข้อความสั้น เช่น "ตักบาตร (โลตัสแลนด์) · ต้อนรับพระธรรมยาตรา (วัดหอมเกร็ด – ...)"
+// ต้อนรับพระธรรมยาตราใช้เส้นทางตามปฏิทิน (route) กิจกรรมอื่นใช้ชื่อสถานที่
 // วันแรกของรอบที่ไม่มีกิจกรรม = วันเดินทางมาถึง (เช่น 1 ม.ค.)
 function dayActivityText(iso, isArrival = false) {
    const acts = BOOKABLE_ACTIVITIES.filter(a => a.date === iso)
    if (!acts.length) return isArrival ? 'เดินทางมาถึงวัด' : 'ไม่มีกิจกรรม'
-   const byVenue = new Map()
-   acts.forEach(a => {
-      if (!byVenue.has(a.venue)) byVenue.set(a.venue, [])
-      byVenue.get(a.venue).push(a.name)
-   })
-   return [...byVenue.entries()].map(([v, names]) => `${names.join(', ')} (${VENUES[v]})`).join(' · ')
+   return acts.map(a => `${a.name} (${a.route || VENUES[a.venue]})`).join(' · ')
 }
 
 const roundViews = OVERNIGHT_ROUNDS.map(r => {
@@ -487,9 +500,14 @@ const roundViews = OVERNIGHT_ROUNDS.map(r => {
 })
 
 const selectedRound = computed(() => (roundSelect.value ? findRound(roundSelect.value) : null))
+// วันมาถึง / วันกลับ: รอบที่มีวันไม่บังคับ ต้องให้ผู้ใช้เลือกเอง (null = ยังไม่เลือก → ยังไม่คำนวณ)
+// รอบที่ไม่มีวันไม่บังคับ ใช้วันแรก/วันสุดท้ายที่บังคับเลย
 const effectiveRoundStart = computed(() => {
-   const opts = roundStartOptions(selectedRound.value)
-   return opts.includes(roundStartSelect.value) ? roundStartSelect.value : opts[opts.length - 1] || null
+   const r = selectedRound.value
+   if (!r) return null
+   const opts = roundStartOptions(r)
+   if (opts.includes(roundStartSelect.value)) return roundStartSelect.value
+   return r.optionalBefore.length ? null : opts[opts.length - 1]
 })
 const roundStartOptionsView = computed(() => {
    const opts = roundStartOptions(selectedRound.value)
@@ -502,9 +520,18 @@ const roundStartOptionsView = computed(() => {
    }))
 })
 const effectiveRoundEnd = computed(() => {
-   const opts = roundEndOptions(selectedRound.value)
-   return opts.includes(roundEndSelect.value) ? roundEndSelect.value : opts[0] || null
+   const r = selectedRound.value
+   if (!r) return null
+   const opts = roundEndOptions(r)
+   if (opts.includes(roundEndSelect.value)) return roundEndSelect.value
+   return r.optionalAfter.length ? null : opts[0]
 })
+
+// พักค้างที่ยังไม่ได้ตอบคำถามวันมาถึง/วันกลับ → ยังไม่คำนวณ
+const roundDayPending = computed(() =>
+   effectiveMode.value === MODE_OVERNIGHT && !!selectedRound.value
+   && (!effectiveRoundStart.value || !effectiveRoundEnd.value)
+)
 const roundEndOptionsView = computed(() =>
    roundEndOptions(selectedRound.value).map(d => ({
       date: d,
@@ -513,7 +540,7 @@ const roundEndOptionsView = computed(() =>
    }))
 )
 
-// เปลี่ยนรอบ → กลับไปเป็นวันที่บังคับ (ไม่มาก่อน / ไม่อยู่ต่อ)
+// เปลี่ยนรอบ → ล้างคำตอบวันมาถึง/วันกลับ (รอบที่มีวันไม่บังคับต้องเลือกใหม่)
 watch(roundSelect, () => {
    roundStartSelect.value = null
    roundEndSelect.value = null
@@ -537,6 +564,7 @@ const selection = computed(() => ({
 
 const result = computed(() => {
    if (!origin.value || !vehicleTypeSelect.value || !effectiveMode.value) return null
+   if (roundDayPending.value) return null
    if (validateSelection(selection.value)) return null
    return calculateFare({
       origin: origin.value,
@@ -559,9 +587,9 @@ const groups = computed(() => {
    return [...map.values()].map(g => {
       let note = null
       if (g.amount === null) note = g.lines.find(l => l.amount === null).formula
-      else if (g.amount === 0) note = g.lines[0].formula
-      // โชว์วิธีคิดสั้น ๆ เฉพาะเมื่อมีการคูณ (เช่น "× 2 เที่ยว") — ถ้าเป็นแค่ "3,500 บาท" ซ้ำกับยอดอยู่แล้ว
-      else if (SHORT_FORMULA_GROUPS.includes(g.no) && g.lines[0].formula.includes('×')) note = g.lines[0].formula
+      else if (g.amount === 0 && g.no !== 3) note = g.lines[0].formula
+      // โชว์วิธีคิดสั้น ๆ เฉพาะเมื่อมีอะไรมากกว่ายอด (เช่น "× 1 คืน", "(6 ม.ค. 70)") — ถ้าเป็นแค่ "500 บาท" ซ้ำกับยอดอยู่แล้ว
+      else if (SHORT_FORMULA_GROUPS.includes(g.no) && /[×(]/.test(g.lines[0].formula)) note = g.lines[0].formula
       return { ...g, note }
    })
 })
@@ -696,31 +724,57 @@ const formatDateTime = (date) => new Intl.DateTimeFormat('th-TH', {
    padding: 0 16px;
 }
 
-/* หัวหน้า: แถบน้ำเงินไล่เฉด ตัวหนังสือขาว */
+/* หัวหน้า: จัดกลาง ไล่เฉดจากบนลงล่างแบบจาง ๆ — ป้ายสีดาวเรือง + หัวเรื่องใหญ่ + บรรทัดวันที่ (ไม่มีภาพ/ไอคอน/animation)
+   ประวัติ 2026-11-13: animation 4 แบบ ("ตลกๆ") → ภาพถ่าย ("layout แปลกๆ") → "เอาภาพออก ปรับที่หัวข้อแทน"
+   → "เอาไว้กลาง แล้วเฉดไล่จากบนลงล่าง เอาไอคอนปฏิทินออก และดอกไม้ออก" (น้ำเงินเข้ม ตัวหนังสือขาว)
+   → "ขอเฉดจางกว่านี้แบบเนียนๆ" = แบบนี้: ฟ้าอ่อนด้านบน → โปร่งใสด้านล่าง กลืนกับพื้นหลังหน้าแบบไม่มีรอยต่อ
+   พื้นจางแล้วตัวหนังสือขาวอ่านไม่ออก จึงเปลี่ยนเป็นตัวหนังสือน้ำเงินเข้ม
+   คอนทราสต์ (ตรวจแล้ว): หัวเรื่อง #0d47a1 บนพื้นสว่างสุดของจุดที่มีตัวหนังสือ ≥ 6:1 · บรรทัดวันที่ #1e4f8a ≥ 6:1
+   · ป้าย #3e2100 บน #ffc107 > 10:1 — ถ้าจะทำพื้นเข้มขึ้น ต้องเช็กคอนทราสต์ตัวหนังสือเข้มใหม่ */
 .dy-header {
-   background: linear-gradient(135deg, var(--accent-dark) 0%, #1976d2 100%);
-   color: #ffffff;
-   padding: 22px 0 24px;
+   /* ล่างสุดจางเป็นโปร่งใส ให้พื้นหลังของหน้า (.dy ไล่ #d6ebff → ขาว) โผล่มาแทน — ต่อกันเนียนทุกความสูงหน้า
+      (ถ้าจบด้วยสีทึบ #d6ebff จะเห็นรอยต่อจาง ๆ เพราะพื้นหน้าตรงนั้นสว่างกว่าเล็กน้อยแล้ว) */
+   background: linear-gradient(180deg, #90caf9 0%, #bbdefb 48%, rgba(187, 222, 251, 0) 100%);
+   color: var(--accent-dark);
+   text-align: center;
+   padding: 24px 0 26px;
 }
 
-.dy-eyebrow {
-   margin: 0;
-   color: #e3f2fd;
+/* ป้ายชื่องาน: พื้นสีดาวเรือง ตัวหนังสือน้ำตาลเข้ม (คอนทราสต์สูงกว่า 10:1) */
+.dy-badge {
+   display: inline-block;
+   margin: 0 0 10px;
+   padding: 3px 16px;
+   border-radius: 999px;
+   background: #ffc107;
+   color: #3e2100;
    font-size: 16px;
-   font-weight: 600;
+   font-weight: 700;
 }
 
 .dy-title {
-   margin: 2px 0 4px;
-   font-size: 28px;
-   font-weight: 700;
-   line-height: 1.3;
+   margin: 0 0 6px;
+   font-size: 30px;
+   font-weight: 800;
+   line-height: 1.25;
 }
 
 .dy-lead {
    margin: 0;
-   color: #ffffff;
-   opacity: 0.95;
+   color: #1e4f8a;
+   font-weight: 600;
+}
+
+/* ก้อนคำที่ห้ามตัดกลาง — ตัดบรรทัดได้แค่ระหว่างก้อน */
+.dy-keep {
+   display: inline-block;
+}
+
+/* จอแคบมาก: ยอมให้ก้อนคำตัดบรรทัดตามปกติ กันข้อความล้นจอ */
+@media (max-width: 359px) {
+   .dy-keep {
+      display: inline;
+   }
 }
 
 .dy-main {
@@ -939,9 +993,37 @@ const formatDateTime = (date) => new Intl.DateTimeFormat('th-TH', {
    font-size: 16px;
 }
 
-.dy-subtitle {
-   margin: 18px 0 8px;
-   font-weight: 700;
+/* คำถามย่อยของรอบที่เลือก (มาถึงวัดวันไหน): กล่องเยื้องใต้การ์ดรอบ หัวข้อใหญ่ — ยังไม่เลือกเป็นสีเหลืองเตือน */
+.dy-ask {
+   margin: -2px 0 4px 16px;
+   padding: 14px 14px 16px;
+   border: 2px solid var(--accent);
+   border-radius: 10px;
+   background: var(--accent-tint);
+}
+
+.dy-ask.is-pending {
+   border-color: #e0a800;
+   background: var(--warn-bg);
+}
+
+.dy-ask__title {
+   margin: 0;
+   color: var(--ink);
+   font-size: 21px;
+   font-weight: 800;
+   line-height: 1.35;
+}
+
+.dy-ask__hint {
+   margin: 2px 0 0;
+   color: var(--warn-ink);
+   font-size: 16px;
+   font-weight: 600;
+}
+
+.dy-ask .dy-options {
+   margin-top: 10px;
 }
 
 .dy-round__line strong {
