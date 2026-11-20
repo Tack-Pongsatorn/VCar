@@ -9,7 +9,7 @@
 //   1 ราคากลาง                 ต่อเที่ยว จุดออกรถ ↔ วัดพธก.
 //   2 ค่าน้ำมันที่เพิ่มขึ้น          ต่อเที่ยว จากระยะทางมาวัดพธก.
 //   3 ค่าวิ่งรถออกนอกพื้นที่        ต่อเที่ยว — ไป-กลับ (3.1): (ไปที่จัดงานไกลสุดของวัน − มาวัด) × 2
-//                               พักค้าง (3.2): (ไปที่จัดงาน + ที่จัดงานมาวัด − มาวัด) ไม่คูณ 2 ใช้แห่งที่อ้อมมากสุดในรอบ
+//                               พักค้าง (3.2): (ไปที่จัดงาน + ที่จัดงานมาวัด − มาวัด) ไม่คูณ 2 ใช้พื้นที่จัดงานของวันแรกในรอบ
 //                               — ไม่คิดใน NO_OUT_OF_AREA_PROVINCES, กิจกรรมในวัด = 0
 //   4 ค่าพักค้าง                 ต่อคืน (พักค้าง) จำนวนคืน = จำนวนวันในรอบที่พัก − 1 (วันติดกันตามปฏิทิน)
 //   5 ค่าวิ่ง วัดพธก. → ที่จัดงาน    เหมาครั้งเดียวต่อรอบ (พักค้าง) ถ้ารอบนั้นมีกิจกรรมนอกวัด — ไม่ใช่ต่อวัน (2026-11-13)
@@ -19,7 +19,7 @@
 // แล้วแก้ทีหลังวันเดียวกัน: "รถไปกลับ ถ้าไป 2 กิจกรรม จะได้ค่าร่วมงาน 2 กิจกรรมด้วย"
 // ไป-กลับ : เลือกได้ ROUND_TRIP_MAX_DAYS (1) วัน = 1 เที่ยว → 1 + 2 + 3 (+ 6 ถ้าติ๊ก 2 กิจกรรมในวันนั้น)
 // พักค้าง  : มาเที่ยวเดียวแล้วพักที่วัดพธก. → 1 + 2 + 3 + 4 × คืน + 5 + 6 × วันที่มี 2 กิจกรรม
-//           ข้อ 3 คิดครั้งเดียวต่อเที่ยว (เหมือนข้อ 1, 2) จากสถานที่ที่ไกลที่สุดในรอบที่พัก — สมมติฐาน ยังไม่ได้ยืนยัน
+//           ข้อ 3 คิดครั้งเดียวต่อเที่ยว (เหมือนข้อ 1, 2) จากพื้นที่จัดงานของวันแรกในรอบ (ผู้ขอกำหนด 2026-11-20)
 
 import {
    FUEL_RATES,
@@ -247,7 +247,8 @@ function oneWayFuelCost(vehicleType, km, fuelPrice) {
 // ข้อ 3 ของพักค้าง (เอกสารข้อ 3.2, ผู้ขอฟีเจอร์ส่งมา 2026-11-20):
 //   (จุดออกรถ → พื้นที่จัดงาน + พื้นที่จัดงาน → วัดพธก. − จุดออกรถ → วัดพธก.) ÷ กม./ลิตร × ราคาน้ำมัน (ไม่คูณ 2)
 //   = ระยะที่อ้อมไปพื้นที่จัดงานก่อนเข้าวัด (มาเที่ยวเดียวแล้วพักที่วัด ขากลับออกจากวัดตรงอยู่ในราคากลางแล้ว)
-//   รอบที่มีหลายพื้นที่จัดงาน ใช้แห่งที่อ้อมมากที่สุด (สมมติฐาน ต่อจากกติกา "ไกลสุด" ของไป-กลับ)
+//   activities = กิจกรรมของวันแรกในรอบเท่านั้น (ผู้ขอกำหนด 2026-11-20 "คิดข้อ 3 ครั้งเดียวจากพื้นที่จัดงานในวันแรก")
+//   ถ้าวันแรกมีหลายพื้นที่จัดงาน ใช้แห่งที่อ้อมมากที่สุด (ตอนนี้ไม่มีรอบไหนที่วันแรกมี 2 กิจกรรม)
 function overnightOutOfAreaLine(when, activities, origin, vehicleType, fuelPrice) {
    const venueNames = [...new Set(activities.map(a => VENUES[a.venue]))].join(' + ')
    const label = `ค่าวิ่งรถออกนอกพื้นที่ — ${when} (${venueNames})`
@@ -279,7 +280,7 @@ function overnightOutOfAreaLine(when, activities, origin, vehicleType, fuelPrice
    const options = outside.map(v => ({ v, there: origin[v], back: venueToWatKm(v), detour: origin[v] + venueToWatKm(v) - origin.toWat }))
    const best = options.reduce((a, b) => (b.detour > a.detour ? b : a))
    const borrowed = VENUE_DISTANCE_FROM[best.v] ? ` (ใช้ระยะทางของ${VENUES[VENUE_DISTANCE_FROM[best.v]]})` : ''
-   const which = outside.length > 1 ? `คิดจาก ${VENUES[best.v]}${borrowed} ซึ่งอ้อมมากที่สุดในรอบ · `
+   const which = outside.length > 1 ? `คิดจาก ${VENUES[best.v]}${borrowed} ซึ่งอ้อมมากที่สุดในวันนั้น · `
       : borrowed ? `${VENUES[best.v]}${borrowed} · ` : ''
    const parts = `(${fmt(best.there)} + ${fmt(best.back)} − ${fmt(origin.toWat)}) กม.`
    if (best.detour <= 0) {
@@ -298,13 +299,6 @@ function overnightOutOfAreaLine(when, activities, origin, vehicleType, fuelPrice
       amount: oneWayFuelCost(vehicleType, best.detour, fuelPrice),
       formula: `${which}${parts} ÷ ${FUEL_RATES[vehicleType]} กม./ลิตร × ${priceText} บาท`,
    }
-}
-
-function dayRangeText(isoDays) {
-   const d = iso => Number(iso.slice(8))
-   const first = d(isoDays[0])
-   const last = d(isoDays[isoDays.length - 1])
-   return first === last ? `${first} ม.ค.` : `รอบ ${first}–${last} ม.ค.`
 }
 
 /**
@@ -368,8 +362,11 @@ export function calculateFare({
       // 1 บรรทัดต่อวัน (ไป-กลับเลือกได้วันเดียว จึงมีบรรทัดเดียว)
       days.forEach(day => lines.push(outOfAreaLine(formatThaiDate(day.date), day.activities, origin, vehicleType, fuelPrice)))
    } else if (days.length) {
-      // พักค้าง: มาเที่ยวเดียว → คิดครั้งเดียว ตามสูตรข้อ 3.2 (ระยะที่อ้อมไปพื้นที่จัดงานก่อนเข้าวัด)
-      lines.push(overnightOutOfAreaLine(dayRangeText(stayDays), days.flatMap(d => d.activities), origin, vehicleType, fuelPrice))
+      // พักค้าง: มาเที่ยวเดียว → คิดครั้งเดียว ตามสูตรข้อ 3.2 จากพื้นที่จัดงานของวันแรกในรอบ (ผู้ขอกำหนด 2026-11-20)
+      // = รถแวะพื้นที่จัดงานวันแรกก่อนเข้าพักที่วัด วันต่อ ๆ ไปออกจากวัด (ข้อ 5) · days เรียงตามวันและมีแต่วันที่มีกิจกรรม
+      // จึงไม่นับวันเดินทางมาถึงที่ไม่มีกิจกรรม (รอบ 2–3 มาตั้งแต่ 1 ม.ค. → วันแรกคือ 2 ม.ค.)
+      const firstDay = days[0]
+      lines.push(overnightOutOfAreaLine(`วันแรกของรอบ ${formatThaiDate(firstDay.date)}`, firstDay.activities, origin, vehicleType, fuelPrice))
    }
 
    let nights = 0
