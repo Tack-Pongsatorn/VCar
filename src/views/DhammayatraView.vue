@@ -484,7 +484,8 @@ const shortDay = (iso) => new Intl.DateTimeFormat('th-TH', { weekday: 'short', d
 // วันแรกของรอบที่ไม่มีกิจกรรม = วันเดินทางมาถึง (เช่น 1 ม.ค.)
 function dayActivityText(iso, isArrival = false) {
    const acts = BOOKABLE_ACTIVITIES.filter(a => a.date === iso)
-   if (!acts.length && EXTRA_DAY_ACTIVITIES[iso]) return EXTRA_DAY_ACTIVITIES[iso] // 1 ม.ค. บูชาข้าวพระ (แสดงอย่างเดียว)
+   const extra = EXTRA_DAY_ACTIVITIES[iso] // 1 ม.ค. บูชาข้าวพระ ที่วัดพระธรรมกาย
+   if (!acts.length && extra) return `${extra.name} (${VENUES[extra.venue]})`
    if (!acts.length) return isArrival ? 'เดินทางมาถึงวัด' : 'พักที่วัด (ไม่มีกิจกรรม)'
    return acts.map(a => `${a.name} (${VENUES[a.venue]})`).join(' · ')
 }

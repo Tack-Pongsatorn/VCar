@@ -157,6 +157,29 @@ test.describe('พักค้าง (ราคา 39.99)', () => {
    })
 })
 
+test.describe('คำตอบผู้ขอ 2026-11-27', () => {
+   test('บูชาข้าวพระจัดที่วัด: วันแรกของรอบ 2–3 → ค่าวิ่งรถออกนอกพื้นที่ 0', () => {
+      const r = overnightTicked(CHAINAT, VAN, 'r02', [1, 2, 3])
+      const item3 = r.lines.find(l => l.no === 3)
+      expect(item3.amount).toBe(0)
+      expect(item3.label).toContain('1 ม.ค. 70')
+      expect(item3.formula).toContain('จัดที่วัดพระธรรมกาย')
+   })
+
+   test('7 จุดบนเกาะไม่มีข้อมูลระยะทาง → แสดงเป็น 0 ยอดครบ', () => {
+      const islands = ['เกาะสีชัง', 'เกาะกูด', 'เกาะช้าง', 'เกาะลันตา', 'เกาะยาว', 'เกาะสมุย', 'บ้านตาขุน']
+      for (const amphur of islands) {
+         const o = origins.find(x => x.amphur === amphur)
+         for (const res of [overnight(o, VAN, 'r05'), roundTrip(o, VAN, activityIds(5))]) {
+            expect(res.complete, amphur).toBe(true)
+            expect(res.lines.every(l => l.amount !== null), amphur).toBe(true)
+         }
+      }
+      expect(overnight(originOf('ตราด', 'เกาะช้าง'), VAN, 'r05').total).toBe(7000)
+      expect(roundTrip(originOf('ตราด', 'เกาะช้าง'), VAN, activityIds(5)).total).toBe(5000)
+   })
+})
+
 test.describe('ติ๊กกิจกรรมพักค้าง (ติ๊กอัตโนมัติ + ชุดที่ใช้ได้)', () => {
    const days = ds => ds.map(jan)
    const click = (roundId, cur, day, checked) => toggleChoiceDate(findRound(roundId), days(cur), jan(day), checked)

@@ -184,7 +184,7 @@ export function roundChoiceActivities(round) {
    const range = datesBetween(from, to)
    const extras = Object.entries(EXTRA_DAY_ACTIVITIES)
       .filter(([date]) => range.includes(date))
-      .map(([date, name]) => ({ id: `extra-${date}`, date, name, venue: null }))
+      .map(([date, x]) => ({ id: `extra-${date}`, date, name: x.name, venue: x.venue, extra: true }))
    return [...extras, ...BOOKABLE_ACTIVITIES.filter(a => range.includes(a.date))]
       .sort((a, b) => a.date.localeCompare(b.date))
 }
@@ -282,6 +282,9 @@ export function validateSelection({ mode, activityIds, roundId, roundStartDay = 
    return null
 }
 
+// ไม่มีข้อมูลระยะทาง (จุดออกรถบนเกาะ 7 จุด) → แสดงเป็น 0 ไม่ใช่ "ไม่มีข้อมูล" สีแดง (ผู้ขอตอบ 2026-11-27 "แสดงเป็น 0")
+const NO_DATA_NOTE = ' จึงไม่คิดในข้อนี้'
+
 function fmt(n) {
    return Number(n).toLocaleString('th-TH', { maximumFractionDigits: 2 })
 }
@@ -304,14 +307,14 @@ function roundTripFuelDiffLine(when, activities, origin, vehicleType) {
    const venueNames = [...new Set(activities.map(a => VENUES[a.venue]))].join(' + ')
    const base = { no: 2, groupLabel: 'ส่วนต่างค่าน้ำมัน', quietZero: true, label: `ส่วนต่างค่าน้ำมัน — ${when} (${venueNames})` }
    if (origin.toWat === null) {
-      return { ...base, amount: null, formula: 'ไม่มีข้อมูลระยะทางมาวัดพธก. จากจุดออกรถนี้' }
+      return { ...base, amount: 0, noData: true, quietZero: true, formula: `ไม่มีข้อมูลระยะทางมาวัดพธก. จากจุดออกรถนี้${NO_DATA_NOTE}` }
    }
    const usesWatKm = a => isAtWat(a) || NO_OUT_OF_AREA_VENUES.includes(a.venue) || NO_OUT_OF_AREA_PROVINCES.includes(origin.province)
    const venues = [...new Set(activities.map(a => a.venue))]
    const kmOf = v => (usesWatKm({ venue: v }) ? origin.toWat : origin[v])
    const missing = venues.filter(v => kmOf(v) === null || kmOf(v) === undefined).map(v => VENUES[v])
    if (missing.length) {
-      return { ...base, amount: null, formula: `ไม่มีข้อมูลระยะทางไป${missing.join(', ')}จากจุดออกรถนี้` }
+      return { ...base, amount: 0, noData: true, quietZero: true, formula: `ไม่มีข้อมูลระยะทางไป${missing.join(', ')}จากจุดออกรถนี้${NO_DATA_NOTE}` }
    }
    const far = venues.reduce((a, b) => (kmOf(b) > kmOf(a) ? b : a))
    const km = kmOf(far)
@@ -376,15 +379,15 @@ function overnightOutOfAreaLine(when, activities, origin, vehicleType, fuelPrice
       return { no: 3, label, amount: 0, formula }
    }
    if (origin.toWat === null) {
-      return { no: 3, label, amount: null, formula: 'ไม่มีข้อมูลระยะทางมาวัดพธก. จากจุดออกรถนี้' }
+      return { no: 3, label, amount: 0, noData: true, quietZero: true, formula: `ไม่มีข้อมูลระยะทางมาวัดพธก. จากจุดออกรถนี้${NO_DATA_NOTE}` }
    }
    const missingVenue = outside.filter(v => origin[v] === null || origin[v] === undefined).map(v => VENUES[v])
    if (missingVenue.length) {
-      return { no: 3, label, amount: null, formula: `ไม่มีข้อมูลระยะทางไป${missingVenue.join(', ')}จากจุดออกรถนี้` }
+      return { no: 3, label, amount: 0, noData: true, quietZero: true, formula: `ไม่มีข้อมูลระยะทางไป${missingVenue.join(', ')}จากจุดออกรถนี้${NO_DATA_NOTE}` }
    }
    const missingBack = outside.filter(v => venueToWatKm(v) === null).map(v => VENUES[v])
    if (missingBack.length) {
-      return { no: 3, label, amount: null, formula: `ไม่มีข้อมูลระยะทางจาก${missingBack.join(', ')}มาวัดพธก.` }
+      return { no: 3, label, amount: 0, noData: true, quietZero: true, formula: `ไม่มีข้อมูลระยะทางจาก${missingBack.join(', ')}มาวัดพธก.${NO_DATA_NOTE}` }
    }
    if (fuelPrice === null) {
       return { no: 3, label, amount: null, formula: 'ยังไม่ได้ราคาน้ำมัน' }
@@ -452,7 +455,7 @@ export function calculateFare({
    } else {
       // ข้อ 2 ค่าน้ำมันที่เพิ่มขึ้น (พักค้าง)
       if (origin.toWat === null) {
-         lines.push({ no: 2, label: 'ค่าน้ำมันที่เพิ่มขึ้น', amount: null, formula: 'ไม่มีข้อมูลระยะทางมาวัดพธก.' })
+         lines.push({ no: 2, label: 'ค่าน้ำมันที่เพิ่มขึ้น', amount: 0, noData: true, quietZero: true, formula: `ไม่มีข้อมูลระยะทางมาวัดพธก.${NO_DATA_NOTE}` })
       } else if (fuelPrice === null) {
          lines.push({ no: 2, label: 'ค่าน้ำมันที่เพิ่มขึ้น', amount: null, formula: 'ยังไม่ได้ราคาน้ำมัน' })
       } else {
@@ -469,6 +472,14 @@ export function calculateFare({
       }
 
       // ข้อ 3 ค่าวิ่งรถออกนอกพื้นที่ (พักค้าง)
+      // วันแรก = วันแรกที่มีกิจกรรม · กิจกรรมเสริมที่ติ๊ก (บูชาข้าวพระ 1 ม.ค. ที่วัด) นับเป็นวันแรกได้ถ้ามาก่อนกิจกรรมจัดรถ
+      const extras = round && round.stays.length
+         ? roundChoiceActivities(round).filter(a => a.extra && activityIds.includes(a.id) && stayDays.includes(a.date))
+         : []
+      const firstExtra = extras.length && (!days.length || extras[0].date < days[0].date)
+         ? { date: extras[0].date, activities: extras.filter(a => a.date === extras[0].date) }
+         : null
+      const firstDay = firstExtra || days[0] || null
       if (NO_OUT_OF_AREA_PROVINCES.includes(origin.province)) {
          // กทม./ปริมณฑล ไม่คิดข้อ 3 — แสดงบรรทัดเดียวพร้อมเหตุผล ให้ผู้ใช้รู้ว่าไม่ได้ตกหล่น
          lines.push({
@@ -477,11 +488,10 @@ export function calculateFare({
             amount: 0,
             formula: `ไม่คิดสำหรับจุดออกรถใน ${NO_OUT_OF_AREA_PROVINCES.join(' ')}`,
          })
-      } else if (days.length) {
+      } else if (firstDay) {
          // พักค้าง: มาเที่ยวเดียว → คิดครั้งเดียว ตามสูตรข้อ 3.2 จากพื้นที่จัดงานของวันแรกในรอบ (ผู้ขอกำหนด 2026-11-20)
          // = รถแวะพื้นที่จัดงานวันแรกก่อนเข้าพักที่วัด วันต่อ ๆ ไปออกจากวัด (ข้อ 5) · days เรียงตามวันและมีแต่วันที่มีกิจกรรม
          // จึงไม่นับวันเดินทางมาถึงที่ไม่มีกิจกรรม (รอบ 2–3 มาตั้งแต่ 1 ม.ค. → วันแรกคือ 2 ม.ค.)
-         const firstDay = days[0]
          lines.push(overnightOutOfAreaLine(`วันแรกของรอบ ${formatThaiDate(firstDay.date)}`, firstDay.activities, origin, vehicleType, fuelPrice))
       }
    }
