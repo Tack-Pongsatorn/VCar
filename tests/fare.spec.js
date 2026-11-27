@@ -4,7 +4,8 @@
 import { test, expect } from '@playwright/test'
 import standardPrices from '../src/stores/dhammayatraStandardPrice.js'
 import distances from '../src/stores/dhammayatraDistance.js'
-import { FIXED_FUEL_PRICE, OVERNIGHT_ROUNDS, BOOKABLE_ACTIVITIES } from '../src/config/dhammayatra.js'
+import { FIXED_FUEL_PRICE, OVERNIGHT_ROUNDS, BOOKABLE_ACTIVITIES, DHAMMAYATRA_FUEL_RATES } from '../src/config/dhammayatra.js'
+import { FUEL_RATES } from '../src/utils/fuel.js'
 import {
    buildOrigins,
    calculateFare,
@@ -177,6 +178,15 @@ test.describe('คำตอบผู้ขอ 2026-11-27', () => {
       }
       expect(overnight(originOf('ตราด', 'เกาะช้าง'), VAN, 'r05').total).toBe(7000)
       expect(roundTrip(originOf('ตราด', 'เกาะช้าง'), VAN, activityIds(5)).total).toBe(5000)
+   })
+
+   test('รถบัสพัดลม 5.2 กม./ลิตร ทั้งหน้าธรรมยาตราและหน้า /', () => {
+      expect(DHAMMAYATRA_FUEL_RATES[FAN]).toBe(5.2)
+      expect(FUEL_RATES[FAN]).toBe(5.2)
+      expect(roundTrip(CHAINAT, FAN, activityIds(6)).total).toBe(9490)
+      const on = overnight(CHAINAT, FAN, 'r05')
+      expect(on.total).toBe(13321)
+      expect(on.lines.find(l => l.no === 2).formula).toContain('÷ 5.2 กม./ลิตร')
    })
 })
 

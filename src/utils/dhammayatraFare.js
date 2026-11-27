@@ -23,10 +23,7 @@
 //           ข้อ 3 คิดครั้งเดียวต่อเที่ยว (เหมือนข้อ 1, 2) จากพื้นที่จัดงานของวันแรกในรอบ (ผู้ขอกำหนด 2026-11-20)
 
 import {
-   FUEL_RATES,
-   calculateExtraFuelCost,
-} from './fuel.js'
-import {
+   DHAMMAYATRA_FUEL_RATES as FUEL_RATES, // อัตราสิ้นเปลืองของหน้าธรรมยาตรา (ตอนนี้เท่ากับ fuel.js)
    BOOKABLE_ACTIVITIES,
    FLAT_RATES,
    FUEL_BASE_PRICE,
@@ -459,7 +456,7 @@ export function calculateFare({
       } else if (fuelPrice === null) {
          lines.push({ no: 2, label: 'ค่าน้ำมันที่เพิ่มขึ้น', amount: null, formula: 'ยังไม่ได้ราคาน้ำมัน' })
       } else {
-         const oneTrip = calculateExtraFuelCost(vehicleType, origin.toWat, fuelPrice, FUEL_BASE_PRICE)
+         const oneTrip = Math.ceil(origin.toWat * 2 / FUEL_RATES[vehicleType] * Math.max(0, fuelPrice - FUEL_BASE_PRICE))
          lines.push({
             no: 2,
             label: 'ค่าน้ำมันที่เพิ่มขึ้น',

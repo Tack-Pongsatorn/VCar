@@ -7,7 +7,7 @@
 //
 // ผู้ใช้ติ๊กกิจกรรมที่มาร่วมจาก ACTIVITIES (งานธรรมยาตรา 1 งาน มีกิจกรรมย่อยหลายวัน) — วันที่มีกิจกรรมที่เลือก = 1 วันที่มาร่วม
 
-import { BASE_PRICE } from '../utils/fuel.js'
+import { BASE_PRICE, FUEL_RATES } from '../utils/fuel.js'
 
 // สถานที่จัดกิจกรรม — key ต้องตรงกับชื่อคอลัมน์ใน src/stores/dhammayatraDistance.js
 // (ยกเว้นแห่งที่อยู่ใน VENUE_DISTANCE_FROM หรือ NO_OUT_OF_AREA_VENUES ด้านล่าง)
@@ -61,6 +61,11 @@ export const VEHICLE_CLASS = {
    'รถบัสแอร์1 ชั้น': 'bus',
    'รถบัสแอร์2 ชั้น': 'bus',
 }
+
+// อัตราสิ้นเปลือง (กม./ลิตร) ของหน้าธรรมยาตรา — ตาม "คู่มือการคำนวณส่วนต่างต้นทุนค่าน้ำมัน" (PDF)
+// ตอนนี้เท่ากับ FUEL_RATES กลางทุกประเภท (รถบัสพัดลม 5.2 ทั้งสองหน้า — ผู้ขอ 2026-11-27 "vstar ใช้ 5.2 ด้วย")
+// แยกชื่อไว้เผื่อนโยบายหน้าธรรมยาตรากับหน้า / ต่างกันอีก: override เฉพาะ key ที่ต่างได้ที่นี่
+export const DHAMMAYATRA_FUEL_RATES = { ...FUEL_RATES }
 
 // ราคาฐานของข้อ 2 (ค่าน้ำมันที่เพิ่มขึ้นจากราคากลาง) — ใช้ค่าเดียวกับหน้าค่าน้ำมันเดิม
 export const FUEL_BASE_PRICE = BASE_PRICE
