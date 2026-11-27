@@ -175,7 +175,7 @@
                            มาวันที่ {{ stayActivitySelect.length ? dayNum(choiceDates(selectedRound, stayActivitySelect)[0]) : '' }} ม.ค. วันเดียว เป็นแบบ <span class="dy-keep">ไป-กลับ</span> <span class="dy-keep">ไม่ใช่พักค้าง</span>
                            — เลือก "ไป-กลับ" ในข้อ 3
                         </p>
-                        <p v-else-if="!selectedStay" class="dy-ask__hint">ยังไม่ได้เลือก — แตะกิจกรรมที่มาร่วม (เลือกได้หลายกิจกรรม)</p>
+                        <p v-else-if="!selectedStay" class="dy-ask__hint">เลือกกิจกรรมที่ต้องการเข้าร่วม (เลือกได้หลายกิจกรรม)</p>
                         <div class="dy-ask__checks" role="group" aria-labelledby="dy-ask-stay">
                            <label v-for="a in stayChoicesView" :key="a.id" class="dy-check"
                               :class="{ 'is-selected': stayActivitySelect.includes(a.id) }">
@@ -497,8 +497,7 @@ const roundViews = OVERNIGHT_ROUNDS.map(r => {
    if (r.optionalBefore.length) notes.push(`มาก่อนได้ตั้งแต่ ${dayNum(r.optionalBefore[0])} ม.ค. (ไม่บังคับ)`)
    if (r.stays.length) {
       const extra = r.stays.map(st => st.start).filter(d => d < first)
-      notes.push((extra.length ? `${extra.map(d => `${dayNum(d)} ม.ค. ${dayActivityText(d, true)}`).join(' · ')} · ` : '')
-         + 'เลือกได้ว่ามาร่วมกิจกรรมอะไร')
+      if (extra.length) notes.push(extra.map(d => `${dayNum(d)} ม.ค. ${dayActivityText(d, true)}`).join(' · '))
    }
    if (r.optionalAfter.length) {
       const ends = roundEndOptions(r).slice(1)

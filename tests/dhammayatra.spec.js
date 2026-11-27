@@ -73,6 +73,8 @@ test('รอบ 2–3: กด 1 ติ๊ก 2, 3 ให้ · เอา 2 อ�
    await pickMode(page, 'พักค้าง')
    await pickRound(page, 'รอบ 2–3 มกราคม')
    await expect(page.locator('.dy-ask__title')).toHaveText('มาร่วมกิจกรรมอะไร')
+   await expect(page.locator('.dy-ask__hint')).toHaveText('เลือกกิจกรรมที่ต้องการเข้าร่วม (เลือกได้หลายกิจกรรม)')
+   await expect(page.locator('.dy-step').last()).not.toContainText('เลือกได้ว่ามาร่วมกิจกรรมอะไร')
    await expect(total(page)).toHaveCount(0)
 
    await stayBox(page, 'บูชาข้าวพระ').click()

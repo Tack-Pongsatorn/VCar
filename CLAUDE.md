@@ -871,9 +871,12 @@ URL: **https://mbus-rate.web.app** (และ `mbus-rate.firebaseapp.com`)
   — `main-f695dc94.js` + chunk `DhammayatraView-c36159d4.js`
   ตรวจบน production แล้ว (`?nocache=`, รถตู้): ตราด/เกาะช้าง พักค้าง 5–6 = 7,000 ไม่มีตัวแดง "ไม่มีข้อมูล"
   · ชัยนาท/เนินขาม รอบ 2–3 ช่อง "บูชาข้าวพระ วัดพระธรรมกาย" ติ๊กแล้ว = 6,227
-- **รอบ 21 (ล่าสุด)**: รถบัสพัดลม 5.2 กม./ลิตร ทั้งหน้า `/` และ `/dhammayatra` — `main-27d2e445.js` + chunk `DhammayatraView-b6369d8e.js`
+- รอบ 21: รถบัสพัดลม 5.2 กม./ลิตร ทั้งหน้า `/` และ `/dhammayatra` — `main-27d2e445.js` + chunk `DhammayatraView-b6369d8e.js`
   ตรวจบน production แล้ว (`?nocache=`): บันเดิลหลักมี `รถบัสพัดลม:5.2` · ชัยนาท/เนินขาม รถบัสพัดลม พักค้าง 5–6 = 13,321
   ("÷ 5.2 กม./ลิตร") · `/api/oil-price` HTTP 200
+- **รอบ 22 (ล่าสุด)**: การ์ดรอบพักค้างเอา "เลือกได้ว่ามาร่วมกิจกรรมอะไร" ออก (รอบ 2–3 เหลือ "1 ม.ค. บูชาข้าวพระ (วัดพระธรรมกาย)",
+  รอบ 21–24 ไม่มีบรรทัดนี้) · ข้อความใต้ "มาร่วมกิจกรรมอะไร" = "เลือกกิจกรรมที่ต้องการเข้าร่วม (เลือกได้หลายกิจกรรม)"
+  — `main-dfac082a.js` + chunk `DhammayatraView-8a2e519b.js` · ตรวจบน production แล้ว: chunk มีข้อความใหม่ ไม่มีข้อความเก่า · `/api/oil-price` HTTP 200
 
 ✅ ซอร์สที่ deploy รอบ 4 **commit แล้ว** บน branch `claude/system-understanding-claude-md-1076c5`
 (`7e6c016` refactor สูตรน้ำมัน, `2fcd8a2` หน้าธรรมยาตรา, `bc65cd3` docs, `68de1f5` deploy cache) —
