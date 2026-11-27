@@ -16,7 +16,7 @@
                <span class="dy-step__no" aria-hidden="true">
                   <i v-if="origin" class="mdi mdi-check"></i><template v-else>1</template>
                </span>
-               รถออกจากที่ไหน
+               จุดออกรถ
             </h2>
 
             <label class="dy-field">
@@ -47,7 +47,7 @@
             <!-- จังหวัดอื่น: เลือกอำเภอ แล้วถ้าอำเภอนั้นมีหลายจุดค่อยเลือกจุด (จุดเดียวเลือกให้อัตโนมัติ) -->
             <template v-if="provinceSelect && !pointFirst">
                <label class="dy-field">
-                  <span class="dy-field__label">อำเภอ / เขต</span>
+                  <span class="dy-field__label">อำเภอ</span>
                   <span class="dy-select">
                      <select v-model="amphurSelect">
                         <option :value="null" disabled>แตะเพื่อเลือกอำเภอ</option>
@@ -78,7 +78,7 @@
                <span class="dy-step__no" aria-hidden="true">
                   <i v-if="vehicleTypeSelect" class="mdi mdi-check"></i><template v-else>2</template>
                </span>
-               ใช้รถประเภทไหน
+               ประเภทรถ
             </h2>
             <p v-if="!origin" class="dy-hint">เลือกจุดออกรถในข้อ 1 ก่อน</p>
             <div v-else class="dy-options dy-options--grid" role="radiogroup" aria-label="ประเภทรถ">
@@ -88,9 +88,6 @@
                   <span class="dy-option__title">
                      <i class="mdi" :class="v === 'รถตู้' ? 'mdi-van-passenger' : 'mdi-bus'" aria-hidden="true"></i>
                      {{ vehicleLabel(v) }}
-                  </span>
-                  <span class="dy-option__desc">
-                     ราคากลาง {{ origin.prices[v] === null ? '—' : `${money(origin.prices[v])} บาท` }}
                   </span>
                </label>
             </div>
@@ -102,34 +99,29 @@
                <span class="dy-step__no" aria-hidden="true">
                   <i v-if="effectiveMode" class="mdi mdi-check"></i><template v-else>3</template>
                </span>
-               มาร่วมงานแบบไหน
+               รูปแบบการร่วมกิจกรรม
             </h2>
             <p v-if="!origin || !vehicleTypeSelect" class="dy-hint">เลือกประเภทรถในข้อ 2 ก่อน</p>
 
-            <div v-else-if="eligibility === 'forced'" class="dy-note dy-note--info">
+            <div v-else-if="eligibility === 'roundTripOnly'" class="dy-note dy-note--info">
                <i class="mdi mdi-information-outline" aria-hidden="true"></i>
                <span>
-                  จุดออกรถนี้อยู่ไกล — ราคากลาง{{ vehicleLabel(vehicleTypeSelect) }}
-                  <strong>{{ money(standardPrice) }} บาท</strong> เกินเกณฑ์ {{ money(priceLimit) }} บาท
-                  ระบบจึงคิดค่ารถแบบ <strong>พักค้าง</strong> — เลือกรอบพักค้างในข้อ 4
+                  จุดออกรถใน{{ origin.province }} ร่วมงานแบบ <strong>ไป-กลับ</strong> เท่านั้น
+                  — เลือกกิจกรรมในข้อ 4
                </span>
             </div>
 
             <template v-else>
-               <p v-if="eligibility === 'unknown'" class="dy-note dy-note--info">
-                  <i class="mdi mdi-information-outline" aria-hidden="true"></i>
-                  <span>จุดนี้ยังไม่มีราคากลางของ{{ vehicleLabel(vehicleTypeSelect) }} จึงเลือกได้ทั้งสองแบบ</span>
-               </p>
-               <div class="dy-options" role="radiogroup" aria-label="รูปแบบการร่วมงาน">
-                  <label class="dy-option" :class="{ 'is-selected': modeSelect === MODE_ROUND_TRIP }">
+               <!-- ปุ่มซ้าย-ขวา ไม่มีคำอธิบาย (ผู้ขอ 2026-11-27 "ปรับให้เป็นปุ่ม ซ้ายขวา ... และไม่ต้องบอกรายละเอียดอะไร")
+                    จังหวัดพักค้างเท่านั้นยังเลือกไป-กลับได้ แต่ข้อ 4 จะมีให้เลือกเฉพาะวันที่ใน ROUND_TRIP_OPEN_DAYS -->
+               <div class="dy-options dy-options--pair" role="radiogroup" aria-label="รูปแบบการร่วมกิจกรรม">
+                  <label class="dy-option dy-option--pair" :class="{ 'is-selected': modeSelect === MODE_ROUND_TRIP }">
                      <input v-model="modeSelect" type="radio" name="mode" :value="MODE_ROUND_TRIP" class="dy-sr">
                      <span class="dy-option__title">ไป-กลับ</span>
-                     <span class="dy-option__desc">มาแล้วกลับในวันเดียว เลือกได้ 1 วัน</span>
                   </label>
-                  <label class="dy-option" :class="{ 'is-selected': modeSelect === MODE_OVERNIGHT }">
+                  <label class="dy-option dy-option--pair" :class="{ 'is-selected': modeSelect === MODE_OVERNIGHT }">
                      <input v-model="modeSelect" type="radio" name="mode" :value="MODE_OVERNIGHT" class="dy-sr">
                      <span class="dy-option__title">พักค้าง</span>
-                     <span class="dy-option__desc">พักที่วัดพระธรรมกาย เลือกตามรอบพักค้าง</span>
                   </label>
                </div>
             </template>
@@ -141,9 +133,9 @@
                <span class="dy-step__no" aria-hidden="true">
                   <i v-if="result" class="mdi mdi-check"></i><template v-else>4</template>
                </span>
-               {{ effectiveMode === MODE_OVERNIGHT ? 'เลือกรอบพักค้าง' : 'มาร่วมกิจกรรมไหนบ้าง' }}
+               {{ effectiveMode === MODE_OVERNIGHT ? 'เลือกรอบพักค้าง' : 'วันที่มาร่วมกิจกรรม' }}
             </h2>
-            <p v-if="!effectiveMode" class="dy-hint">เลือกแบบการร่วมงานในข้อ 3 ก่อน</p>
+            <p v-if="!effectiveMode" class="dy-hint">เลือกรูปแบบการร่วมกิจกรรมในข้อ 3 ก่อน</p>
 
             <!-- พักค้าง: เลือกรอบ (ร่วมทุกกิจกรรมในวันที่พัก) -->
             <template v-else-if="effectiveMode === MODE_OVERNIGHT">
@@ -174,7 +166,36 @@
                         </div>
                      </div>
 
-                     <!-- รอบที่อยู่ต่อได้: ถามว่าอยู่ถึงวันไหน (ตอนนี้ไม่มีรอบไหนใช้) -->
+                     <!-- รอบที่มี stays (2–3, 21–24): ติ๊กกิจกรรมที่มาร่วม เลือกได้หลายอัน แล้วระบบหาวันมาถึง/วันกลับเอง
+                          (ผู้ขอ 2026-11-27: แบบเลือกช่วงวัน "ดูยาก" → "มาร่วมกิจกรรมอะไรของแต่ละวัน ก็เลือกได้หลายอัน") -->
+                     <div v-if="roundSelect === r.id && selectedRound.stays.length" class="dy-ask"
+                        :class="{ 'is-pending': !selectedStay || stayIsRoundTrip }">
+                        <p id="dy-ask-stay" class="dy-ask__title">มาร่วมกิจกรรมอะไร</p>
+                        <p v-if="stayIsRoundTrip" class="dy-ask__hint">
+                           มาวันที่ {{ stayActivitySelect.length ? dayNum(choiceDates(selectedRound, stayActivitySelect)[0]) : '' }} ม.ค. วันเดียว เป็นแบบ <span class="dy-keep">ไป-กลับ</span> <span class="dy-keep">ไม่ใช่พักค้าง</span>
+                           — เลือก "ไป-กลับ" ในข้อ 3
+                        </p>
+                        <p v-else-if="!selectedStay" class="dy-ask__hint">ยังไม่ได้เลือก — แตะกิจกรรมที่มาร่วม (เลือกได้หลายกิจกรรม)</p>
+                        <div class="dy-ask__checks" role="group" aria-labelledby="dy-ask-stay">
+                           <label v-for="a in stayChoicesView" :key="a.id" class="dy-check"
+                              :class="{ 'is-selected': stayActivitySelect.includes(a.id) }">
+                              <input type="checkbox" :value="a.id" class="dy-sr" :checked="stayActivitySelect.includes(a.id)"
+                                 @change="toggleStayActivity(a, $event.target.checked)">
+                              <span class="dy-check__box" aria-hidden="true"><i class="mdi mdi-check"></i></span>
+                              <span class="dy-check__text">
+                                 <span class="dy-check__desc dy-check__date">{{ a.dateLabel }}</span>
+                                 <span class="dy-check__title">{{ a.name }}</span>
+                                 <span v-if="a.place" class="dy-check__desc">{{ a.place }}</span>
+                              </span>
+                           </label>
+                        </div>
+                        <p v-if="selectedStay && !stayIsRoundTrip" class="dy-ask__result">
+                           มาถึงวัดวันที่ {{ dayNum(selectedStay.start) }} ม.ค. · กลับวันที่ {{ dayNum(selectedStay.end) }} ม.ค.
+                           · พัก {{ stayNights }} คืน
+                        </p>
+                     </div>
+
+                     <!-- รอบที่อยู่ต่อได้: ถามว่าอยู่ถึงวันไหน (รอบ 21–22 ต่อถึง 24 ได้) -->
                      <div v-if="roundSelect === r.id && selectedRound.optionalAfter.length" class="dy-ask"
                         :class="{ 'is-pending': !effectiveRoundEnd }">
                         <p id="dy-ask-end" class="dy-ask__title">อยู่ถึงวันไหน</p>
@@ -197,7 +218,7 @@
                <p class="dy-hint dy-hint--plain">
                   ไป-กลับเลือกได้ 1 วัน (ในวันนั้นเลือกได้หลายกิจกรรม) · แตะกิจกรรมวันอื่นจะเปลี่ยนเป็นวันนั้นแทน
                </p>
-               <div v-for="day in scheduleByDay" :key="day.date" class="dy-day">
+               <div v-for="day in scheduleByDay" :key="day.date" :id="`dy-day-${day.date}`" class="dy-day">
                   <p class="dy-day__date">
                      {{ formatFullDate(day.date) }}
                      <span v-if="DAY_NOTES[day.date]" class="dy-day__note">{{ DAY_NOTES[day.date] }}</span>
@@ -209,7 +230,7 @@
                      <span class="dy-check__box" aria-hidden="true"><i class="mdi mdi-check"></i></span>
                      <span class="dy-check__text">
                         <span class="dy-check__title">{{ a.name }}</span>
-                        <span class="dy-check__desc">{{ a.route || VENUES[a.venue] }}</span>
+                        <span class="dy-check__desc">{{ VENUES[a.venue] }}</span>
                      </span>
                   </label>
                </div>
@@ -223,22 +244,6 @@
 
          <!-- ผลลัพธ์ -->
          <section v-if="result" ref="resultEl" class="dy-result" aria-live="polite">
-            <p v-if="diesel.loading" class="dy-note dy-note--info">
-               <i class="mdi mdi-progress-clock" aria-hidden="true"></i>
-               <span>กำลังดึงราคาน้ำมันล่าสุด...</span>
-            </p>
-            <div v-else-if="fuelPrice === null" class="dy-note dy-note--error">
-               <i class="mdi mdi-alert-circle-outline" aria-hidden="true"></i>
-               <span>
-                  ดึงราคาน้ำมันไม่ได้ในขณะนี้ จึงยังคิดค่าน้ำมันไม่ได้
-                  <button type="button" class="dy-btn dy-btn--small" @click="diesel.fetchDieselPrices()">ลองใหม่</button>
-               </span>
-            </div>
-            <p v-else-if="diesel.isFallback" class="dy-note dy-note--warn">
-               <i class="mdi mdi-alert-outline" aria-hidden="true"></i>
-               <span>เชื่อมต่อแหล่งราคาน้ำมันไม่ได้ ระบบใช้ราคาสำรองคำนวณแทน</span>
-            </p>
-
             <h2 class="dy-result__heading">ค่ารถที่เบิกได้</h2>
             <p class="dy-total">
                <span class="dy-total__num">{{ money(result.total) }}</span>
@@ -281,21 +286,11 @@
                      <span class="dy-details__amount">{{ line.amount === null ? '—' : `${money(line.amount)} บาท` }}</span>
                   </li>
                </ol>
-               <p class="dy-details__foot">
-                  ค่าน้ำมันที่เพิ่มขึ้น คิดเฉพาะส่วนที่ราคาน้ำมันเกิน {{ FUEL_BASE_PRICE }} บาท/ลิตร ·
-                  <template v-if="effectiveMode === MODE_OVERNIGHT">
-                     ค่าวิ่งรถออกนอกพื้นที่ คิดจากระยะทางที่อ้อมไปพื้นที่จัดงานวันแรกก่อนเข้าวัดพระธรรมกาย (เที่ยวเดียว)
-                  </template>
-                  <template v-else>
-                     ค่าวิ่งรถออกนอกพื้นที่ คิดจากระยะทางที่พื้นที่จัดงานไกลกว่าวัดพระธรรมกาย (ไป-กลับ)
-                  </template>
-               </p>
             </details>
 
-            <p v-if="fuelPrice !== null" class="dy-source">
-               ราคาน้ำมันไฮดีเซล S {{ fuelPrice.toFixed(2) }} บาท/ลิตร จาก
-               <a href="https://oil-price.bangchak.co.th/BcpOilPrice1/th" target="_blank" rel="noopener">บางจาก</a>
-               (อัปเดตอัตโนมัติ ยอดจึงเปลี่ยนตามราคาน้ำมันแต่ละวัน) · คำนวณเมื่อ {{ formatDateTime(viewedAt) }} น.
+            <p class="dy-source">
+               ราคาน้ำมันที่ใช้คำนวณ {{ FIXED_FUEL_PRICE.toFixed(2) }} บาท/ลิตร (ราคาคงที่ตามประกาศ)
+               · คำนวณเมื่อ {{ formatDateTime(viewedAt) }} น.
             </p>
 
             <button type="button" class="dy-btn dy-btn--ghost dy-btn--block" @click="resetAll">
@@ -322,11 +317,12 @@ import {
    FUEL_BASE_PRICE,
    OVERNIGHT_ROUNDS,
    POINT_FIRST_PROVINCES,
+   ROUND_TRIP_FUEL_PRICE,
+   FIXED_FUEL_PRICE,
    SCHEDULE_TITLE,
-   STANDARD_PRICE_LIMIT,
    VENUES,
+   EXTRA_DAY_ACTIVITIES,
 } from '@/config/dhammayatra'
-import { useDieselStore } from '@/stores/diesel'
 import distances from '@/stores/dhammayatraDistance'
 import standardPrices from '@/stores/dhammayatraStandardPrice'
 import {
@@ -335,12 +331,19 @@ import {
    buildOrigins,
    calculateFare,
    eligibilityOf,
+   isRestDay,
+   roundTripDaysFor,
    findRound,
    findStandardPrice,
    roundEndOptions,
    roundStartOptions,
+   roundStayDays,
+   roundStayForDates,
+   roundChoiceActivities,
+   choiceDates,
+   toggleChoiceDate,
+   isRoundTripChoiceSet,
    validateSelection,
-   vehicleClassOf,
 } from '@/utils/dhammayatraFare'
 import { VEHICLE_TYPES } from '@/utils/fuel'
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
@@ -355,14 +358,13 @@ const GROUP_LABELS = {
    2: 'ค่าน้ำมันที่เพิ่มขึ้น',
    3: 'ค่าวิ่งรถออกนอกพื้นที่',
    4: 'ค่าพักค้าง',
-   5: 'ค่าวิ่งรถจากวัดไปที่จัดงาน',
+   5: 'ค่าวิ่งรถจากวัดพระธรรมกายไปพื้นที่จัดกิจกรรม',
    6: 'ค่าร่วมงาน 2 กิจกรรมในวันเดียว',
 }
 // ข้อที่วิธีคิดสั้นพอจะโชว์ใต้หัวข้อได้เลย (ข้อ 2, 3 ยาว ดูใน "วิธีคำนวณ")
 // ข้อ 3 ที่เป็น 0 ก็ไม่โชว์คำอธิบายใต้หัวข้อ — ผู้ขอให้อธิบายใน "ดูวิธีคำนวณ" (2026-11-13)
 const SHORT_FORMULA_GROUPS = [1, 4, 5, 6]
 
-const diesel = useDieselStore()
 
 const provinceSelect = ref(null)
 const amphurSelect = ref(null)
@@ -373,6 +375,7 @@ const activitySelect = ref([])      // ไป-กลับ: id กิจกร�
 const roundSelect = ref(null)       // พักค้าง: id รอบใน OVERNIGHT_ROUNDS
 const roundStartSelect = ref(null)  // พักค้าง: มาถึงวันไหน (เฉพาะรอบที่มาก่อนได้; null = วันแรกที่บังคับ)
 const roundEndSelect = ref(null)    // พักค้าง: อยู่ถึงวันไหน (เฉพาะรอบที่อยู่ต่อได้; null = วันสุดท้ายที่บังคับ)
+const stayActivitySelect = ref([])  // พักค้าง: รอบที่มี stays — กิจกรรมที่ติ๊กในคำถาม "มาร่วมกิจกรรมอะไร"
 const viewedAt = ref(new Date())
 const resultEl = ref(null)
 const resultInView = ref(false)
@@ -425,32 +428,32 @@ const originLabel = computed(() => {
    return point === amphur ? `${province} / ${amphur}` : `${province} / ${amphur} / ${point}`
 })
 
-const fuelPrice = computed(() => {
-   const price = diesel.currentDieselPrice?.price
-   return Number.isFinite(price) && price > 0 ? price : null
-})
+
+// ราคาน้ำมันตรึง 39.99 ทั้งไป-กลับและพักค้าง (ผู้ขอ 2026-11-27 "fix rate ค่าน้ำมันที่ 39.99 บาท") — ไม่ดึงราคาบางจากแล้ว
+const fuelPrice = computed(() => FIXED_FUEL_PRICE)
 
 const standardPrice = computed(() =>
    origin.value && vehicleTypeSelect.value ? findStandardPrice(origin.value, vehicleTypeSelect.value) : null
 )
 
 const eligibility = computed(() =>
-   origin.value && vehicleTypeSelect.value ? eligibilityOf(standardPrice.value, vehicleTypeSelect.value) : null
+   origin.value && vehicleTypeSelect.value ? eligibilityOf(origin.value) : null
 )
 
-const priceLimit = computed(() =>
-   vehicleTypeSelect.value ? STANDARD_PRICE_LIMIT[vehicleClassOf(vehicleTypeSelect.value)] : null
-)
-
-// รูปแบบที่ใช้คำนวณจริง — เกินเกณฑ์บังคับพักค้าง
+// รูปแบบที่ใช้คำนวณจริง — จังหวัดที่กำหนดไว้แบบเดียวใช้แบบนั้นเลย (ROUND_TRIP_ONLY / OVERNIGHT_ONLY_PROVINCES)
 const effectiveMode = computed(() => {
    if (!eligibility.value) return null
-   return eligibility.value === 'forced' ? MODE_OVERNIGHT : modeSelect.value
+   if (eligibility.value === 'roundTripOnly') return MODE_ROUND_TRIP
+   return modeSelect.value
 })
+
+// วันที่มาแบบไป-กลับได้ (จังหวัดพักค้างเท่านั้น = 24 ม.ค.) · null = ทุกวัน
+const allowedRoundTripDays = computed(() => (origin.value ? roundTripDaysFor(origin.value) : null))
 
 const scheduleByDay = computed(() => {
    const days = new Map()
-   BOOKABLE_ACTIVITIES.forEach(a => {
+   const allowed = allowedRoundTripDays.value
+   BOOKABLE_ACTIVITIES.filter(a => !allowed || allowed.includes(a.date)).forEach(a => {
       if (!days.has(a.date)) days.set(a.date, [])
       days.get(a.date).push(a)
    })
@@ -477,12 +480,13 @@ const shortDay = (iso) => new Intl.DateTimeFormat('th-TH', { weekday: 'short', d
    .format(new Date(`${iso}T00:00:00`))
 
 // กิจกรรมจัดรถของแต่ละวัน เป็นข้อความสั้น เช่น "ตักบาตร (โลตัสแลนด์) · ต้อนรับพระธรรมยาตรา (วัดหอมเกร็ด – ...)"
-// ต้อนรับพระธรรมยาตราใช้เส้นทางตามปฏิทิน (route) กิจกรรมอื่นใช้ชื่อสถานที่
+// แสดงแค่ชื่อสถานที่ ไม่แสดงเส้นทาง/ระยะเดิน (ผู้ขอ 2026-11-27 "รายละเอียดให้แจ้งแค่สถานที่ และเอากิโลเมตรออก")
 // วันแรกของรอบที่ไม่มีกิจกรรม = วันเดินทางมาถึง (เช่น 1 ม.ค.)
 function dayActivityText(iso, isArrival = false) {
    const acts = BOOKABLE_ACTIVITIES.filter(a => a.date === iso)
-   if (!acts.length) return isArrival ? 'เดินทางมาถึงวัด' : 'ไม่มีกิจกรรม'
-   return acts.map(a => `${a.name} (${a.route || VENUES[a.venue]})`).join(' · ')
+   if (!acts.length && EXTRA_DAY_ACTIVITIES[iso]) return EXTRA_DAY_ACTIVITIES[iso] // 1 ม.ค. บูชาข้าวพระ (แสดงอย่างเดียว)
+   if (!acts.length) return isArrival ? 'เดินทางมาถึงวัด' : 'พักที่วัด (ไม่มีกิจกรรม)'
+   return acts.map(a => `${a.name} (${VENUES[a.venue]})`).join(' · ')
 }
 
 const roundViews = OVERNIGHT_ROUNDS.map(r => {
@@ -490,7 +494,17 @@ const roundViews = OVERNIGHT_ROUNDS.map(r => {
    const last = r.days[r.days.length - 1]
    const notes = []
    if (r.optionalBefore.length) notes.push(`มาก่อนได้ตั้งแต่ ${dayNum(r.optionalBefore[0])} ม.ค. (ไม่บังคับ)`)
-   if (r.optionalAfter.length) notes.push(`อยู่ต่อได้ถึง ${r.optionalAfter.map(dayNum).join(', ')} ม.ค. (ไม่บังคับ)`)
+   if (r.stays.length) {
+      const extra = r.stays.map(st => st.start).filter(d => d < first)
+      notes.push((extra.length ? `${extra.map(d => `${dayNum(d)} ม.ค. ${dayActivityText(d, true)}`).join(' · ')} · ` : '')
+         + 'เลือกได้ว่ามาร่วมกิจกรรมอะไร')
+   }
+   if (r.optionalAfter.length) {
+      const ends = roundEndOptions(r).slice(1)
+      const rests = r.optionalAfter.filter(isRestDay)
+      notes.push(`อยู่ต่อถึง ${ends.map(dayNum).join(', ')} ม.ค. ได้`
+         + (rests.length ? ` (พักวันที่ ${rests.map(dayNum).join(', ')} ไม่มีกิจกรรม)` : '') + ' · ไม่บังคับ')
+   }
    return {
       id: r.id,
       title: `รอบ ${dayNum(first)}–${dayNum(last)} มกราคม`,
@@ -500,11 +514,38 @@ const roundViews = OVERNIGHT_ROUNDS.map(r => {
 })
 
 const selectedRound = computed(() => (roundSelect.value ? findRound(roundSelect.value) : null))
+
+// รอบที่มี stays (2–3, 22–24): ตัวเลือก "มาร่วมกิจกรรมอะไร" แต่ละข้อ = ช่วงวันที่มา พร้อมกิจกรรมรายวัน
+const selectedStay = computed(() =>
+   roundStayForDates(selectedRound.value, choiceDates(selectedRound.value, stayActivitySelect.value))
+)
+// ติ๊กกิจกรรม → ติ๊กกิจกรรมของวันใน round.autoTick ให้ด้วย (เช่น รอบ 21–24 ติ๊ก 21 → 22, ติ๊ก 22 → 24)
+// เอาติ๊กออกแล้วเหลือชุดที่พักค้างไม่ได้ → ปรับเป็นชุดที่ใช้ได้ (round.choiceSets, ดู toggleChoiceDate)
+function toggleStayActivity(a, checked) {
+   const round = selectedRound.value
+   const dates = toggleChoiceDate(round, choiceDates(round, stayActivitySelect.value), a.date, checked)
+   stayActivitySelect.value = stayChoicesView.value.filter(x => dates.includes(x.date)).map(x => x.id)
+}
+// ติ๊กชุดที่เป็นแบบไป-กลับ (รอบ 21–24 ติ๊ก 24 อย่างเดียว) → บอกให้เลือกไป-กลับ ไม่คำนวณ
+const stayIsRoundTrip = computed(() =>
+   isRoundTripChoiceSet(selectedRound.value, choiceDates(selectedRound.value, stayActivitySelect.value))
+)
+const stayNights = computed(() =>
+   selectedStay.value ? roundStayDays(selectedRound.value, selectedStay.value.start, selectedStay.value.end).length - 1 : 0
+)
+const stayChoicesView = computed(() => roundChoiceActivities(selectedRound.value).map(a => ({
+   id: a.id,
+   date: a.date,
+   dateLabel: shortDay(a.date),
+   name: a.name,
+   place: a.venue ? VENUES[a.venue] : null,
+})))
 // วันมาถึง / วันกลับ: รอบที่มีวันไม่บังคับ ต้องให้ผู้ใช้เลือกเอง (null = ยังไม่เลือก → ยังไม่คำนวณ)
 // รอบที่ไม่มีวันไม่บังคับ ใช้วันแรก/วันสุดท้ายที่บังคับเลย
 const effectiveRoundStart = computed(() => {
    const r = selectedRound.value
    if (!r) return null
+   if (r.stays.length) return selectedStay.value?.start ?? null
    const opts = roundStartOptions(r)
    if (opts.includes(roundStartSelect.value)) return roundStartSelect.value
    return r.optionalBefore.length ? null : opts[opts.length - 1]
@@ -522,6 +563,7 @@ const roundStartOptionsView = computed(() => {
 const effectiveRoundEnd = computed(() => {
    const r = selectedRound.value
    if (!r) return null
+   if (r.stays.length) return selectedStay.value?.end ?? null
    const opts = roundEndOptions(r)
    if (opts.includes(roundEndSelect.value)) return roundEndSelect.value
    return r.optionalAfter.length ? null : opts[0]
@@ -530,20 +572,28 @@ const effectiveRoundEnd = computed(() => {
 // พักค้างที่ยังไม่ได้ตอบคำถามวันมาถึง/วันกลับ → ยังไม่คำนวณ
 const roundDayPending = computed(() =>
    effectiveMode.value === MODE_OVERNIGHT && !!selectedRound.value
-   && (!effectiveRoundStart.value || !effectiveRoundEnd.value)
+   && (!effectiveRoundStart.value || !effectiveRoundEnd.value || stayIsRoundTrip.value)
 )
-const roundEndOptionsView = computed(() =>
-   roundEndOptions(selectedRound.value).map(d => ({
-      date: d,
-      title: `ถึงวันที่ ${dayNum(d)} มกราคม`,
-      desc: dayActivityText(d),
-   }))
-)
+const roundEndOptionsView = computed(() => {
+   const r = selectedRound.value
+   const all = r ? [...r.days, ...r.optionalAfter] : []
+   const opts = roundEndOptions(r)
+   return opts.map((d, k) => {
+      // วันพักที่ไม่มีกิจกรรมระหว่างตัวเลือกก่อนหน้ากับวันนี้ (เช่น 23 ม.ค.) บอกไว้ให้เห็น
+      const rests = k === 0 ? [] : all.slice(all.indexOf(opts[k - 1]) + 1, all.indexOf(d)).filter(isRestDay)
+      return {
+         date: d,
+         title: `ถึงวันที่ ${dayNum(d)} มกราคม`,
+         desc: (rests.length ? `พักวันที่ ${rests.map(dayNum).join(', ')} (ไม่มีกิจกรรม) · ` : '') + dayActivityText(d),
+      }
+   })
+})
 
 // เปลี่ยนรอบ → ล้างคำตอบวันมาถึง/วันกลับ (รอบที่มีวันไม่บังคับต้องเลือกใหม่)
 watch(roundSelect, () => {
    roundStartSelect.value = null
    roundEndSelect.value = null
+   stayActivitySelect.value = []
 })
 
 const selectionError = computed(() => {
@@ -551,12 +601,16 @@ const selectionError = computed(() => {
    if (!effectiveMode.value) return null
    if (effectiveMode.value === MODE_OVERNIGHT) return null // เลือกจาก radio เลยผิดไม่ได้
    if (activitySelect.value.length === 0) return null
-   return validateSelection({ mode: effectiveMode.value, activityIds: activitySelect.value })
+   return validateSelection({ mode: effectiveMode.value, activityIds: activitySelect.value, allowedDays: allowedRoundTripDays.value })
 })
 
 const selection = computed(() => ({
    mode: effectiveMode.value,
-   activityIds: activitySelect.value,
+   // เปลี่ยนจุดออกรถเป็นจังหวัดที่ไป-กลับได้บางวัน → ไม่นับกิจกรรมวันอื่นที่ติ๊กค้างไว้
+   // พักค้างรอบที่มี stays ใช้กิจกรรมที่ติ๊กในคำถาม "มาร่วมกิจกรรมอะไร"
+   activityIds: effectiveMode.value === MODE_OVERNIGHT ? stayActivitySelect.value
+      : activitySelect.value.filter(id =>
+         !allowedRoundTripDays.value || allowedRoundTripDays.value.includes(activityDate[id])),
    roundId: roundSelect.value,
    roundStartDay: effectiveRoundStart.value,
    roundEndDay: effectiveRoundEnd.value,
@@ -579,7 +633,7 @@ const groups = computed(() => {
    if (!result.value) return []
    const map = new Map()
    result.value.lines.forEach(line => {
-      if (!map.has(line.no)) map.set(line.no, { no: line.no, label: GROUP_LABELS[line.no], amount: 0, lines: [] })
+      if (!map.has(line.no)) map.set(line.no, { no: line.no, label: line.groupLabel ?? GROUP_LABELS[line.no], amount: 0, lines: [] })
       const g = map.get(line.no)
       g.lines.push(line)
       g.amount = g.amount === null || line.amount === null ? null : g.amount + line.amount
@@ -587,7 +641,8 @@ const groups = computed(() => {
    return [...map.values()].map(g => {
       let note = null
       if (g.amount === null) note = g.lines.find(l => l.amount === null).formula
-      else if (g.amount === 0 && g.no !== 3) note = g.lines[0].formula
+      // ยอด 0 ที่อธิบายยาว (ข้อ 3, ส่วนต่างค่าน้ำมันไป-กลับ) โชว์ 0 เฉย ๆ คำอธิบายอยู่ใน "ดูวิธีคำนวณ"
+      else if (g.amount === 0 && g.no !== 3 && !g.lines[0].quietZero) note = g.lines[0].formula
       // โชว์วิธีคิดสั้น ๆ เฉพาะเมื่อมีอะไรมากกว่ายอด (เช่น "× 1 คืน", "(6 ม.ค. 70)") — ถ้าเป็นแค่ "500 บาท" ซ้ำกับยอดอยู่แล้ว
       else if (SHORT_FORMULA_GROUPS.includes(g.no) && /[×(]/.test(g.lines[0].formula)) note = g.lines[0].formula
       return { ...g, note }
@@ -628,6 +683,16 @@ watch(resultEl, (el, oldEl) => {
    else resultInView.value = false
 })
 
+// พักค้างติ๊กชุดที่เป็นไป-กลับ (รอบ 21–24 ติ๊ก 24 อย่างเดียว) แล้วผู้ใช้กดเปลี่ยนเป็น "ไป-กลับ" ในข้อ 3
+// → ติ๊กกิจกรรมวันนั้นในรายการไป-กลับให้เลย แล้วเลื่อนลงไปที่วันนั้น (ผู้ขอ 2026-11-27)
+watch(modeSelect, async (mode) => {
+   if (mode !== MODE_ROUND_TRIP || !stayIsRoundTrip.value) return
+   const dates = choiceDates(selectedRound.value, stayActivitySelect.value)
+   activitySelect.value = BOOKABLE_ACTIVITIES.filter(a => dates.includes(a.date)).map(a => a.id)
+   await nextTick()
+   document.getElementById(`dy-day-${dates[0]}`)?.scrollIntoView({ behavior: 'smooth', block: 'center' })
+})
+
 function scrollToResult() {
    resultEl.value?.scrollIntoView({ behavior: 'smooth', block: 'start' })
 }
@@ -650,9 +715,6 @@ onMounted(() => {
       if (resultEl.value) observer.observe(resultEl.value)
    } else {
       resultInView.value = true // เบราว์เซอร์เก่า: ไม่โชว์แถบลอย
-   }
-   if (!diesel.currentDieselPrice) {
-      diesel.fetchDieselPrices()
    }
 })
 onBeforeUnmount(() => {
@@ -907,6 +969,16 @@ const formatDateTime = (date) => new Intl.DateTimeFormat('th-TH', {
    grid-template-columns: 1fr 1fr;
 }
 
+/* รูปแบบการร่วมกิจกรรม: ปุ่มซ้าย-ขวาเสมอ แม้จอแคบ (ไม่ยุบเป็นแถวเดียวแบบ --grid) */
+.dy-options--pair {
+   grid-template-columns: 1fr 1fr;
+}
+
+.dy-option--pair {
+   align-items: center;
+   text-align: center;
+}
+
 .dy-option {
    display: flex;
    flex-direction: column;
@@ -1019,6 +1091,24 @@ const formatDateTime = (date) => new Intl.DateTimeFormat('th-TH', {
    margin: 2px 0 0;
    color: var(--warn-ink);
    font-size: 16px;
+   font-weight: 600;
+}
+
+.dy-check__date {
+   color: var(--ink);
+   font-weight: 700;
+}
+
+.dy-ask__checks {
+   display: grid;
+   gap: 10px;
+   margin-top: 10px;
+}
+
+.dy-ask__result {
+   margin: 12px 0 0;
+   color: var(--ink);
+   font-size: 17px;
    font-weight: 600;
 }
 
