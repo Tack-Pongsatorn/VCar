@@ -1,0 +1,152 @@
+// ทดสอบหน้าจอ /dhammayatra บนจอมือถือ (Pixel 7) — กดจริงผ่าน <select> / <label> แบบที่ผู้ใช้กด
+// ยอดเทียบกับ tests/fare.spec.js (ราคาน้ำมันตรึง 39.99 หน้านี้ไม่ดึงราคาบางจากแล้ว จึงไม่ต้องต่อเน็ต)
+import { test, expect } from '@playwright/test'
+
+const total = page => page.locator('.dy-total__num')
+// ชื่อวันย่อ (พฤหัส / พฤ.) ต่างกันตามเบราว์เซอร์ → หาช่องด้วยชื่อกิจกรรมหรือ "N ม.ค."
+const stayBox = (page, text) => page.locator('.dy-ask label.dy-check', { hasText: text })
+
+async function pickOrigin(page, province, amphur) {
+   await page.locator('select').nth(0).selectOption(province)
+   await page.locator('select').nth(1).selectOption(amphur)
+}
+const pickVehicle = (page, name) => page.locator('label.dy-option', { hasText: name }).click()
+const pickMode = (page, name) => page.locator('label.dy-option--pair', { hasText: name }).click()
+const pickRound = (page, title) => page.locator('label.dy-option', { hasText: title }).click()
+
+test.beforeEach(async ({ page }) => {
+   await page.goto('/dhammayatra')
+   await expect(page.locator('h1')).toContainText('คำนวณค่ารถที่เบิกได้', { timeout: 15_000 })
+})
+
+test('หัวข้อทั้ง 4 ขั้น และรายการจังหวัด', async ({ page }) => {
+   const titles = page.locator('h2.dy-step__title')
+   await expect(titles).toHaveText([/จุดออกรถ/, /ประเภทรถ/, /รูปแบบการร่วมกิจกรรม/, /วันที่มาร่วมกิจกรรม/])
+   const provinces = await page.locator('select').nth(0).locator('option:not([disabled])').allTextContents()
+   expect(provinces).toHaveLength(73)
+   for (const p of ['กทม.', 'นนทบุรี', 'ปทุมธานี', 'สมุทรปราการ']) expect(provinces).not.toContain(p)
+   expect(provinces).toContain('นครปฐม')
+})
+
+test('ประเภทรถไม่โชว์ราคากลาง และปุ่มรูปแบบการร่วมกิจกรรมอยู่ซ้าย-ขวา', async ({ page }) => {
+   await pickOrigin(page, 'ชัยนาท', 'เนินขาม')
+   await expect(page.locator('label.dy-option', { hasText: 'รถตู้' })).not.toContainText('ราคากลาง')
+   await pickVehicle(page, 'รถตู้')
+   const [left, right] = await page.locator('label.dy-option--pair').all()
+   await expect(left).toHaveText('ไป-กลับ')
+   await expect(right).toHaveText('พักค้าง')
+   const a = await left.boundingBox()
+   const b = await right.boundingBox()
+   expect(Math.abs(a.y - b.y)).toBeLessThan(2)   // แถวเดียวกัน
+   expect(b.x).toBeGreaterThan(a.x + a.width - 1)
+})
+
+test('ไป-กลับ 6 ม.ค. สองกิจกรรม = 4,515 ราคาน้ำมันคงที่ 39.99', async ({ page }) => {
+   await pickOrigin(page, 'ชัยนาท', 'เนินขาม')
+   await pickVehicle(page, 'รถตู้')
+   await pickMode(page, 'ไป-กลับ')
+   const day6 = page.locator('#dy-day-2027-01-06')
+   await day6.locator('label', { hasText: 'ตักบาตร' }).click()
+   await expect(total(page)).toHaveText('3,500')
+   await day6.locator('label', { hasText: 'ต้อนรับพระธรรมยาตรา' }).click()
+   await expect(total(page)).toHaveText('4,515')
+   await expect(page.locator('.dy-source')).toContainText('39.99 บาท/ลิตร (ราคาคงที่ตามประกาศ)')
+   // รายละเอียดกิจกรรมแสดงแค่ชื่อสถานที่ ไม่มีกิโลเมตร
+   await expect(day6).not.toContainText('กม.')
+   // ไม่มีคำอธิบายท้าย "ดูวิธีคำนวณ"
+   await expect(page.locator('.dy-details__foot')).toHaveCount(0)
+})
+
+test('พักค้างรอบ 5–6 = 5,927 พร้อมชื่อข้อ 5 ใหม่', async ({ page }) => {
+   await pickOrigin(page, 'ชัยนาท', 'เนินขาม')
+   await pickVehicle(page, 'รถตู้')
+   await pickMode(page, 'พักค้าง')
+   await expect(page.locator('label.dy-option', { hasText: /^รอบ / })).toHaveCount(7)
+   await pickRound(page, 'รอบ 5–6 มกราคม')
+   await expect(total(page)).toHaveText('5,927')
+   await expect(page.locator('.dy-breakdown')).toContainText('ค่าวิ่งรถจากวัดพระธรรมกายไปพื้นที่จัดกิจกรรม')
+})
+
+test('รอบ 2–3: กด 1 ติ๊ก 2, 3 ให้ · เอา 2 ออกแล้วล้าง (พักค้างไม่ได้)', async ({ page }) => {
+   await pickOrigin(page, 'ชัยนาท', 'เนินขาม')
+   await pickVehicle(page, 'รถตู้')
+   await pickMode(page, 'พักค้าง')
+   await pickRound(page, 'รอบ 2–3 มกราคม')
+   await expect(page.locator('.dy-ask__title')).toHaveText('มาร่วมกิจกรรมอะไร')
+   await expect(total(page)).toHaveCount(0)
+
+   await stayBox(page, 'บูชาข้าวพระ').click()
+   for (const d of ['บูชาข้าวพระ', '2 ม.ค.', '3 ม.ค.']) {
+      await expect(stayBox(page, d).locator('input')).toBeChecked()
+   }
+   await expect(page.locator('.dy-ask__result')).toContainText('พัก 2 คืน')
+   await expect(total(page)).toHaveText('6,227')
+
+   await stayBox(page, '2 ม.ค.').click()
+   await expect(page.locator('.dy-ask input:checked')).toHaveCount(0)
+   await expect(total(page)).toHaveCount(0)
+
+   await stayBox(page, '2 ม.ค.').click()
+   await expect(stayBox(page, '3 ม.ค.').locator('input')).toBeChecked()
+   await expect(total(page)).toHaveText('5,227')
+})
+
+test('รอบ 21–24: กด 21 ติ๊ก 22 · กด 22 ติ๊ก 24 · ครบ 3 คืน = 7,499', async ({ page }) => {
+   await pickOrigin(page, 'ชัยนาท', 'เนินขาม')
+   await pickVehicle(page, 'รถตู้')
+   await pickMode(page, 'พักค้าง')
+   await pickRound(page, 'รอบ 21–24 มกราคม')
+
+   await stayBox(page, 'จุดประทีป').click()
+   await expect(stayBox(page, 'ตักบาตร').locator('input')).toBeChecked()
+   await expect(stayBox(page, 'ต้อนรับพระธรรมยาตรา').locator('input')).not.toBeChecked()
+   await expect(total(page)).toHaveText('5,499')
+
+   await stayBox(page, 'ต้อนรับพระธรรมยาตรา').click()
+   await expect(total(page)).toHaveText('7,499')
+   await expect(page.locator('.dy-breakdown')).toContainText('รวมวันพัก 23 ม.ค. 70 ไม่มีกิจกรรม')
+})
+
+test('รอบ 21–24 ติ๊ก 24 อย่างเดียว → บอกให้เลือกไป-กลับ → กดไป-กลับแล้วติ๊ก 24 ให้', async ({ page }) => {
+   await pickOrigin(page, 'ชัยนาท', 'เนินขาม')
+   await pickVehicle(page, 'รถตู้')
+   await pickMode(page, 'พักค้าง')
+   await pickRound(page, 'รอบ 21–24 มกราคม')
+   await stayBox(page, 'ต้อนรับพระธรรมยาตรา').click()
+   await expect(page.locator('.dy-ask__hint')).toContainText('เป็นแบบ ไป-กลับ')
+   await expect(total(page)).toHaveCount(0)
+
+   await pickMode(page, 'ไป-กลับ')
+   const day24 = page.locator('#dy-day-2027-01-24')
+   await expect(day24.locator('input')).toBeChecked()
+   await expect(day24).toBeInViewport()
+   await expect(total(page)).toHaveText('3,727')
+})
+
+test('จังหวัดพักค้างเท่านั้น: ไป-กลับมีให้เลือกแค่ 24 ม.ค.', async ({ page }) => {
+   await pickOrigin(page, 'เชียงราย', 'เวียงแก่น')
+   await pickVehicle(page, 'รถตู้')
+   await pickMode(page, 'ไป-กลับ')
+   await expect(page.locator('.dy-day__date')).toHaveText(['วันอาทิตย์ที่ 24 มกราคม 2570'])
+})
+
+test('จังหวัดไป-กลับเท่านั้น: ไม่มีปุ่มพักค้าง', async ({ page }) => {
+   await pickOrigin(page, 'สุพรรณบุรี', 'สองพี่น้อง')
+   await pickVehicle(page, 'รถตู้')
+   await expect(page.locator('label.dy-option--pair')).toHaveCount(0)
+   await expect(page.locator('.dy-note--info')).toContainText('ไป-กลับ')
+   await expect(page.locator('.dy-day').first()).toBeVisible()
+})
+
+test('ไม่มี error ใน console', async ({ page }) => {
+   const errors = []
+   page.on('console', m => { if (m.type() === 'error') errors.push(m.text()) })
+   page.on('pageerror', e => errors.push(e.message))
+   await page.reload()
+   await pickOrigin(page, 'ชัยนาท', 'เนินขาม')
+   await pickVehicle(page, 'รถตู้')
+   await pickMode(page, 'พักค้าง')
+   await pickRound(page, 'รอบ 5–6 มกราคม')
+   await expect(total(page)).toHaveText('5,927')
+   expect(errors).toEqual([])
+})
