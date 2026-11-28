@@ -65,7 +65,7 @@ const overnightTicked = (origin, vehicleType, roundId, days) => {
 
 test.describe('ไป-กลับ (ส่วนต่างค่าน้ำมัน ราคา 39.99)', () => {
    test('ยอดตัวอย่าง ชัยนาท/เนินขาม รถตู้', () => {
-      expect(roundTrip(CHAINAT, VAN, activityIds(6)).total).toBe(4515)            // ตักบาตร + ต้อนรับฯ
+      expect(roundTrip(CHAINAT, VAN, activityIds(6)).total).toBe(4000)            // ตักบาตร + ต้อนรับฯ คิดจากกิจกรรมแรก (โลตัส ส่วนต่าง 0) + ข้อ 6
       expect(roundTrip(CHAINAT, VAN, activityIds(6, 'ตักบาตร')).total).toBe(3500) // โลตัสใกล้กว่าวัด ส่วนต่าง 0
       expect(roundTrip(CHAINAT, VAN, activityIds(9)).total).toBe(4015)
       expect(roundTrip(CHAINAT, VAN, activityIds(16)).total).toBe(3823)
@@ -73,10 +73,34 @@ test.describe('ไป-กลับ (ส่วนต่างค่าน้ำ�
       for (const d of [2, 22, 24, 30]) expect(roundTrip(CHAINAT, VAN, activityIds(d)).total).toBe(3727)
    })
 
+   test('วันที่มี 2 กิจกรรม ส่วนต่างค่าน้ำมันคิดจากกิจกรรมแรก', () => {
+      const diffLine = day => roundTrip(CHAINAT, VAN, activityIds(day)).lines.find(l => l.groupLabel === 'ส่วนต่างค่าน้ำมัน')
+      expect(diffLine(6).formula).toContain('คิดจากกิจกรรมแรก โลตัสแลนด์')
+      expect([6, 10, 13, 17].map(d => roundTrip(CHAINAT, VAN, activityIds(d)).total)).toEqual([4000, 4515, 4000, 4323])
+   })
+
+   test('เพดานราคากลางไป-กลับ ตู้ 3,500 / บัส 13,000 · พักค้างใช้ราคาเต็ม', () => {
+      const wk = originOf('เชียงราย', 'เวียงแก่น')
+      const rt = v => roundTrip(wk, v, activityIds(24)).lines.find(l => l.no === 1)
+      expect(rt(VAN).amount).toBe(3500)
+      expect(rt(VAN).formula).toContain('ราคากลาง 11,000 บาท เกิน 3,500 บาท')
+      for (const v of [FAN, AIR1, AIR2]) expect(rt(v).amount).toBe(13000)
+      expect(roundTrip(wk, AIR2, activityIds(24)).total).toBe(16443)
+      expect(overnight(wk, AIR2, 'r05').lines.find(l => l.no === 1).amount).toBe(38000)
+      // ไม่เกินเพดาน = ราคาเดิม
+      expect(roundTrip(CHAINAT, AIR2, activityIds(24)).lines.find(l => l.no === 1).amount).toBe(10000)
+      for (const o of origins) {
+         for (const v of VEHICLES) {
+            const amt = roundTrip(o, v, activityIds(24)).lines.find(l => l.no === 1).amount
+            if (amt !== null) expect(amt).toBeLessThanOrEqual(v === VAN ? 3500 : 13000)
+         }
+      }
+   })
+
    test('ไม่ขึ้นกับราคาน้ำมันที่ส่งเข้าไป (ตรึง 39.99)', () => {
       const ids = activityIds(6)
       const a = calculateFare({ origin: CHAINAT, vehicleType: VAN, fuelPrice: 45, mode: MODE_ROUND_TRIP, activityIds: ids })
-      expect(a.total).toBe(4515)
+      expect(a.total).toBe(4000)
    })
 
    test('ตัวอย่างในคู่มือส่วนต่างต้นทุนค่าน้ำมัน', () => {
@@ -177,13 +201,13 @@ test.describe('คำตอบผู้ขอ 2026-11-27', () => {
          }
       }
       expect(overnight(originOf('ตราด', 'เกาะช้าง'), VAN, 'r05').total).toBe(7000)
-      expect(roundTrip(originOf('ตราด', 'เกาะช้าง'), VAN, activityIds(5)).total).toBe(5000)
+      expect(roundTrip(originOf('ตราด', 'เกาะช้าง'), VAN, activityIds(5)).total).toBe(3500) // ราคากลาง 5,000 → เพดานไป-กลับ 3,500
    })
 
    test('รถบัสพัดลม 5.2 กม./ลิตร ทั้งหน้าธรรมยาตราและหน้า /', () => {
       expect(DHAMMAYATRA_FUEL_RATES[FAN]).toBe(5.2)
       expect(FUEL_RATES[FAN]).toBe(5.2)
-      expect(roundTrip(CHAINAT, FAN, activityIds(6)).total).toBe(9490)
+      expect(roundTrip(CHAINAT, FAN, activityIds(6)).total).toBe(8500)
       const on = overnight(CHAINAT, FAN, 'r05')
       expect(on.total).toBe(13321)
       expect(on.lines.find(l => l.no === 2).formula).toContain('÷ 5.2 กม./ลิตร')

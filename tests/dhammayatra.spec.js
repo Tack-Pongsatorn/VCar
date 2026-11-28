@@ -41,7 +41,7 @@ test('ประเภทรถไม่โชว์ราคากลาง แ�
    expect(b.x).toBeGreaterThan(a.x + a.width - 1)
 })
 
-test('ไป-กลับ 6 ม.ค. สองกิจกรรม = 4,515 ราคาน้ำมันคงที่ 39.99', async ({ page }) => {
+test('ไป-กลับ 6 ม.ค. สองกิจกรรม = 4,000 (คิดจากกิจกรรมแรก) ราคาน้ำมันคงที่ 39.99', async ({ page }) => {
    await pickOrigin(page, 'ชัยนาท', 'เนินขาม')
    await pickVehicle(page, 'รถตู้')
    await pickMode(page, 'ไป-กลับ')
@@ -49,7 +49,7 @@ test('ไป-กลับ 6 ม.ค. สองกิจกรรม = 4,515 ร�
    await day6.locator('label', { hasText: 'ตักบาตร' }).click()
    await expect(total(page)).toHaveText('3,500')
    await day6.locator('label', { hasText: 'ต้อนรับพระธรรมยาตรา' }).click()
-   await expect(total(page)).toHaveText('4,515')
+   await expect(total(page)).toHaveText('4,000')
    await expect(page.locator('.dy-source')).toContainText('39.99 บาท/ลิตร (ราคาคงที่ตามประกาศ)')
    // รายละเอียดกิจกรรมแสดงแค่ชื่อสถานที่ ไม่มีกิโลเมตร
    await expect(day6).not.toContainText('กม.')
@@ -72,7 +72,8 @@ test('รอบ 2–3: กด 1 ติ๊ก 2, 3 ให้ · เอา 2 อ�
    await pickVehicle(page, 'รถตู้')
    await pickMode(page, 'พักค้าง')
    await pickRound(page, 'รอบ 2–3 มกราคม')
-   await expect(page.locator('.dy-ask__title')).toHaveText('มาร่วมกิจกรรมอะไร')
+   // หัวข้อ "มาร่วมกิจกรรมอะไร" ซ่อนจากจอ (เหลือให้โปรแกรมอ่านจอ)
+   await expect(page.locator('#dy-ask-stay')).toHaveClass(/dy-sr/)
    await expect(page.locator('.dy-ask__hint')).toHaveText('เลือกกิจกรรมที่ต้องการเข้าร่วม (เลือกได้หลายกิจกรรม)')
    await expect(page.locator('.dy-step').last()).not.toContainText('เลือกได้ว่ามาร่วมกิจกรรมอะไร')
    await expect(total(page)).toHaveCount(0)

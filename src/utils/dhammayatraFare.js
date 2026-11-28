@@ -38,6 +38,7 @@ import {
    ROUND_TRIP_ONLY_PROVINCES,
    ROUND_TRIP_OPEN_DAYS,
    VEHICLE_CLASS,
+   ROUND_TRIP_STANDARD_PRICE_CAP,
    VENUES,
    VENUE_AT_WAT,
    VENUE_DISTANCE_FROM,
@@ -298,7 +299,7 @@ function fmt2(n) {
 //   ค่าน้ำมันจริง = ระยะไปพื้นที่จัดงาน × 2 ÷ กม./ลิตร × ROUND_TRIP_FUEL_PRICE (39.99)
 //   ค่าน้ำมันเดิม = ระยะไปวัดพธก. × 2 ÷ กม./ลิตร × 33 (รวมอยู่ในราคากลางแล้ว)
 //   ชดเชย = ค่าน้ำมันจริง − ค่าน้ำมันเดิม ติดลบ = 0 (ไม่ต้องจ่ายเพิ่ม) ปัดขึ้นเป็นบาท
-// พื้นที่จัดงานที่ใช้: ที่ไกลที่สุดของวันนั้น · วัดพธก. / NO_OUT_OF_AREA_VENUES (ถนนสีขาว) / NO_OUT_OF_AREA_PROVINCES ใช้ระยะไปวัด
+// พื้นที่จัดงานที่ใช้: ของกิจกรรมแรกของวัน (ผู้ขอ 2026-11-27 — เดิมใช้ที่ไกลที่สุดของวัน) · วัดพธก. / NO_OUT_OF_AREA_VENUES (ถนนสีขาว) / NO_OUT_OF_AREA_PROVINCES ใช้ระยะไปวัด
 // ถ้าพื้นที่จัดงานไกลกว่าวัด ผลเท่ากับข้อ 2 + ข้อ 3 (3.1) เดิมพอดี — ต่างกันเฉพาะเมื่อพื้นที่จัดงานใกล้กว่าวัด
 function roundTripFuelDiffLine(when, activities, origin, vehicleType) {
    const venueNames = [...new Set(activities.map(a => VENUES[a.venue]))].join(' + ')
@@ -313,7 +314,8 @@ function roundTripFuelDiffLine(when, activities, origin, vehicleType) {
    if (missing.length) {
       return { ...base, amount: 0, noData: true, quietZero: true, formula: `ไม่มีข้อมูลระยะทางไป${missing.join(', ')}จากจุดออกรถนี้${NO_DATA_NOTE}` }
    }
-   const far = venues.reduce((a, b) => (kmOf(b) > kmOf(a) ? b : a))
+   // กิจกรรมแรกของวัน (activities เรียงตามลำดับในปฏิทิน เช่น 6 ม.ค. ตักบาตรโลตัสแลนด์ ก่อนต้อนรับฯ บางนางแท่น)
+   const far = [...activities].sort((a, b) => BOOKABLE_ACTIVITIES.indexOf(a) - BOOKABLE_ACTIVITIES.indexOf(b))[0].venue
    const km = kmOf(far)
    const kmL = FUEL_RATES[vehicleType]
    const price = ROUND_TRIP_FUEL_PRICE
@@ -325,7 +327,7 @@ function roundTripFuelDiffLine(when, activities, origin, vehicleType) {
    const borrowed = VENUE_DISTANCE_FROM[far] ? ` (ใช้ระยะทางของ${VENUES[VENUE_DISTANCE_FROM[far]]})` : ''
    const which = usesWatKm({ venue: far })
       ? (isAtWat({ venue: far }) ? 'จัดที่วัดพระธรรมกาย ใช้ระยะทางไปวัด · ' : `${VENUES[far]} คิดเหมือนจัดที่วัด ใช้ระยะทางไปวัด · `)
-      : venues.length > 1 ? `ไกลสุดคือ ${VENUES[far]}${borrowed} · `
+      : venues.length > 1 ? `คิดจากกิจกรรมแรก ${VENUES[far]}${borrowed} · `
          : borrowed ? `${VENUES[far]}${borrowed} · ` : ''
    const newText = `ค่าน้ำมันไปพื้นที่จัดงาน ${fmt(km)} กม. × 2 ÷ ${kmL} กม./ลิตร × ${fmt2(price)} บาท = ${fmt2(newCost)} บาท`
    const oldText = `ค่าน้ำมันไปวัดพระธรรมกายที่รวมในราคากลางแล้ว ${fmt(origin.toWat)} กม. × 2 ÷ ${kmL} กม./ลิตร × ${fmt2(FUEL_BASE_PRICE)} บาท = ${fmt2(oldCost)} บาท`
@@ -434,7 +436,11 @@ export function calculateFare({
       : round.stays.length ? activityIds.filter(id => BOOKABLE_ACTIVITIES.some(a => a.id === id && stayDays.includes(a.date)))
          : roundActivityIds(round, roundStartDay, roundEndDay))
    const trips = mode === MODE_ROUND_TRIP ? days.length : 1
-   const standardPrice = findStandardPrice(origin, vehicleType)
+   const fullStandardPrice = findStandardPrice(origin, vehicleType)
+   // ไป-กลับ: ราคากลางเกินเพดาน (ตู้ 3,500 / บัส 13,000) ปรับลงเป็นเพดาน
+   const cap = mode === MODE_ROUND_TRIP ? ROUND_TRIP_STANDARD_PRICE_CAP[cls] : undefined
+   const capped = fullStandardPrice !== null && cap !== undefined && fullStandardPrice > cap
+   const standardPrice = capped ? cap : fullStandardPrice
    const lines = []
    const perTrip = trips > 1 ? ` × ${trips} เที่ยว` : ''
 
@@ -443,7 +449,9 @@ export function calculateFare({
       no: 1,
       label: 'ราคากลาง',
       amount: standardPrice === null ? null : standardPrice * trips,
-      formula: standardPrice === null ? 'ยังไม่มีข้อมูลราคากลางของจุดออกรถนี้' : `${fmt(standardPrice)} บาท${perTrip}`,
+      formula: standardPrice === null ? 'ยังไม่มีข้อมูลราคากลางของจุดออกรถนี้'
+         : capped ? `${fmt(standardPrice)} บาท${perTrip} (ราคากลาง ${fmt(fullStandardPrice)} บาท เกิน ${fmt(cap)} บาท ไป-กลับปรับเป็น ${fmt(cap)} บาท)`
+            : `${fmt(standardPrice)} บาท${perTrip}`,
    })
 
    if (mode === MODE_ROUND_TRIP) {

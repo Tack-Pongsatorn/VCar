@@ -170,7 +170,8 @@
                           (ผู้ขอ 2026-11-27: แบบเลือกช่วงวัน "ดูยาก" → "มาร่วมกิจกรรมอะไรของแต่ละวัน ก็เลือกได้หลายอัน") -->
                      <div v-if="roundSelect === r.id && selectedRound.stays.length" class="dy-ask"
                         :class="{ 'is-pending': !selectedStay || stayIsRoundTrip }">
-                        <p id="dy-ask-stay" class="dy-ask__title">มาร่วมกิจกรรมอะไร</p>
+                        <!-- หัวข้อ "มาร่วมกิจกรรมอะไร" เอาออกตามผู้ขอ 2026-11-27 — เก็บไว้ให้โปรแกรมอ่านจอเท่านั้น -->
+                        <p id="dy-ask-stay" class="dy-sr">มาร่วมกิจกรรมอะไร</p>
                         <p v-if="stayIsRoundTrip" class="dy-ask__hint">
                            มาวันที่ {{ stayActivitySelect.length ? dayNum(choiceDates(selectedRound, stayActivitySelect)[0]) : '' }} ม.ค. วันเดียว เป็นแบบ <span class="dy-keep">ไป-กลับ</span> <span class="dy-keep">ไม่ใช่พักค้าง</span>
                            — เลือก "ไป-กลับ" ในข้อ 3
