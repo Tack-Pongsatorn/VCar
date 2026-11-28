@@ -895,13 +895,11 @@ URL: **https://mbus-rate.web.app** (และ `mbus-rate.firebaseapp.com`)
 - **รอบ 24 (ล่าสุด)**: เพดานราคากลางไป-กลับ ตู้ 3,500 / บัส 13,000 — `main-7f4286cd.js` + chunk `DhammayatraView-5ed4cfde.js`
   ตรวจบน production แล้ว: chunk มี "ไป-กลับปรับเป็น" · `/api/oil-price` HTTP 200 · เทสต์อัปเดตตามหลัง deploy (32 ผ่าน)
 
-✅ ซอร์สที่ deploy รอบ 4 **commit แล้ว** บน branch `claude/system-understanding-claude-md-1076c5`
-(`7e6c016` refactor สูตรน้ำมัน, `2fcd8a2` หน้าธรรมยาตรา, `bc65cd3` docs, `68de1f5` deploy cache) —
-และ push ขึ้น GitHub แล้วถึง `5d0f53b` — ⚠️ **ยังไม่ได้ merge เข้า `main`**
-⚠️ **commit หลังจากนั้น (รอบพักค้างชุดใหม่, ตัดสังฆทาน ฯลฯ) ยังไม่ได้ push**: ผู้ขอให้ push ด้วยบัญชี GitHub **Tackza**
-แต่ Tackza มีสิทธิ์แค่อ่าน `Tack-Pongsatorn/VCar` (403) — ต้องให้ Tack-Pongsatorn เพิ่ม Tackza เป็น collaborator ก่อน
-`origin/main` = `48ef9df` (มีงาน 2026-09-09/10 ครบแล้ว — ref `main` ในเครื่องเก่ากว่า อย่าเชื่อ ให้ `fetch` ก่อนดู)
-branch นี้นำ `origin/main` 6 commit ต่อกันตรง ๆ จึง fast-forward ได้
+✅ ซอร์สทั้งหมด (ถึง deploy รอบ 24) **push แล้ว** บน branch `claude/system-understanding-claude-md-1076c5` (2026-11-28)
+ด้วยบัญชี GitHub **Tackza** (ผู้ขอกำหนด — Tack-Pongsatorn เพิ่ม Tackza เป็น collaborator แล้ว) และเปิด PR เข้า `main`
+· `gh` active account ในเครื่องอาจเป็น Tack-Pongsatorn → push แบบระบุ Tackza เอง:
+`git -c credential.helper= -c "credential.helper=!f(){ echo username=Tackza; echo password=\$(gh auth token --user Tackza); }; f" push origin <branch>`
+branch นี้ต่อจาก `origin/main` (`48ef9df`) ตรง ๆ จึง fast-forward ได้ — ref `main` ในเครื่องเก่ากว่า อย่าเชื่อ ให้ `fetch` ก่อนดู
 push/fetch จากเครื่องนี้ต้องใช้ `/Library/Developer/CommandLineTools/usr/libexec/git-core/git` (git ใน PATH ต่อ HTTPS ไม่ได้)
 
 ⚠️ **Firebase Hosting ส่ง `cache-control: max-age=3600` ทุกไฟล์รวม `index.html`** (`firebase.json` ไม่ได้ตั้ง `headers`)
