@@ -13,6 +13,14 @@
         "function": "getOilPrice"
       },
       {
+        "source": "/dhammayatra",
+        "destination": "/dhammayatra.html"
+      },
+      {
+        "source": "/dhammayatra/**",
+        "destination": "/dhammayatra.html"
+      },
+      {
         "source": "**",
         "destination": "/index.html"
       }

@@ -17,6 +17,16 @@ export default defineConfig({
          '@': fileURLToPath(new URL('./src', import.meta.url))
       }
    },
+   // build 2 หน้า HTML: index.html (หน้า / งาน V-Star) + dhammayatra.html (การ์ด LINE ของ /dhammayatra)
+   // ทั้งสองโหลดแอปตัวเดียวกัน — firebase.json rewrite /dhammayatra ไปที่ dhammayatra.html
+   build: {
+      rollupOptions: {
+         input: {
+            main: fileURLToPath(new URL('./index.html', import.meta.url)),
+            dhammayatra: fileURLToPath(new URL('./dhammayatra.html', import.meta.url)),
+         }
+      }
+   },
    server: {
       proxy: {
          '/api/oil-price': {
