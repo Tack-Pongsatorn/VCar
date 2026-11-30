@@ -357,7 +357,7 @@ const LEAD_PARTS = SCHEDULE_TITLE.split(/ (?=วันที่)/)
 const GROUP_LABELS = {
    1: 'ราคากลาง',
    2: 'ค่าน้ำมันที่เพิ่มขึ้น',
-   3: 'ค่าวิ่งรถออกนอกพื้นที่',
+   3: 'ค่าวิ่งไกลขึ้น',
    4: 'ค่าพักค้าง',
    5: 'ค่าวิ่งรถจากวัดพระธรรมกายไปพื้นที่จัดกิจกรรม',
    6: 'ค่าร่วมงาน 2 กิจกรรมในวันเดียว',
@@ -642,7 +642,7 @@ const groups = computed(() => {
    return [...map.values()].map(g => {
       let note = null
       if (g.amount === null) note = g.lines.find(l => l.amount === null).formula
-      // ยอด 0 ที่อธิบายยาว (ข้อ 3, ส่วนต่างค่าน้ำมันไป-กลับ) โชว์ 0 เฉย ๆ คำอธิบายอยู่ใน "ดูวิธีคำนวณ"
+      // ยอด 0 ที่อธิบายยาว (ข้อ 3) โชว์ 0 เฉย ๆ คำอธิบายอยู่ใน "ดูวิธีคำนวณ"
       else if (g.amount === 0 && g.no !== 3 && !g.lines[0].quietZero) note = g.lines[0].formula
       // โชว์วิธีคิดสั้น ๆ เฉพาะเมื่อมีอะไรมากกว่ายอด (เช่น "× 1 คืน", "(6 ม.ค. 70)") — ถ้าเป็นแค่ "500 บาท" ซ้ำกับยอดอยู่แล้ว
       else if (SHORT_FORMULA_GROUPS.includes(g.no) && /[×(]/.test(g.lines[0].formula)) note = g.lines[0].formula

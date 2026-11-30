@@ -41,15 +41,18 @@ test('ประเภทรถไม่โชว์ราคากลาง แ�
    expect(b.x).toBeGreaterThan(a.x + a.width - 1)
 })
 
-test('ไป-กลับ 6 ม.ค. สองกิจกรรม = 4,000 (คิดจากกิจกรรมแรก) ราคาน้ำมันคงที่ 39.99', async ({ page }) => {
+test('ไป-กลับ 6 ม.ค. สองกิจกรรม = 4,227 แยกข้อ 2 / ข้อ 3 ราคาน้ำมันคงที่ 39.99', async ({ page }) => {
    await pickOrigin(page, 'ชัยนาท', 'เนินขาม')
    await pickVehicle(page, 'รถตู้')
    await pickMode(page, 'ไป-กลับ')
    const day6 = page.locator('#dy-day-2027-01-06')
    await day6.locator('label', { hasText: 'ตักบาตร' }).click()
-   await expect(total(page)).toHaveText('3,500')
+   await expect(total(page)).toHaveText('3,727')
    await day6.locator('label', { hasText: 'ต้อนรับพระธรรมยาตรา' }).click()
-   await expect(total(page)).toHaveText('4,000')
+   await expect(total(page)).toHaveText('4,227')
+   await expect(page.locator('.dy-breakdown')).toContainText('ค่าน้ำมันที่เพิ่มขึ้น')
+   await expect(page.locator('.dy-breakdown')).toContainText('ค่าวิ่งไกลขึ้น')
+   await expect(page.locator('.dy-breakdown')).not.toContainText('ส่วนต่างค่าน้ำมัน')
    await expect(page.locator('.dy-source')).toContainText('39.99 บาท/ลิตร (ราคาคงที่ตามประกาศ)')
    // รายละเอียดกิจกรรมแสดงแค่ชื่อสถานที่ ไม่มีกิโลเมตร
    await expect(day6).not.toContainText('กม.')
@@ -139,6 +142,14 @@ test('จังหวัดไป-กลับเท่านั้น: ไม�
    await expect(page.locator('label.dy-option--pair')).toHaveCount(0)
    await expect(page.locator('.dy-note--info')).toContainText('ไป-กลับ')
    await expect(page.locator('.dy-day').first()).toBeVisible()
+})
+
+test('กาญจนบุรี/ทองผาภูมิ เลือกได้ทั้งไป-กลับและพักค้าง', async ({ page }) => {
+   await pickOrigin(page, 'กาญจนบุรี', 'ทองผาภูมิ')
+   await pickVehicle(page, 'รถตู้')
+   await expect(page.locator('label.dy-option--pair')).toHaveText(['ไป-กลับ', 'พักค้าง'])
+   await pickMode(page, 'พักค้าง')
+   await expect(page.locator('label.dy-option', { hasText: /^รอบ / })).toHaveCount(7)
 })
 
 test('ไม่มี error ใน console', async ({ page }) => {

@@ -63,55 +63,92 @@ const overnightTicked = (origin, vehicleType, roundId, days) => {
    return { error: validateSelection(sel), stay, ...calculateFare({ origin, vehicleType, fuelPrice: FIXED_FUEL_PRICE, ...sel }) }
 }
 
-test.describe('ไป-กลับ (ส่วนต่างค่าน้ำมัน ราคา 39.99)', () => {
+test.describe('ไป-กลับ (ข้อ 1 + 2 + 3 ราคา 39.99)', () => {
    test('ยอดตัวอย่าง ชัยนาท/เนินขาม รถตู้', () => {
-      expect(roundTrip(CHAINAT, VAN, activityIds(6)).total).toBe(4000)            // ตักบาตร + ต้อนรับฯ คิดจากกิจกรรมแรก (โลตัส ส่วนต่าง 0) + ข้อ 6
-      expect(roundTrip(CHAINAT, VAN, activityIds(6, 'ตักบาตร')).total).toBe(3500) // โลตัสใกล้กว่าวัด ส่วนต่าง 0
-      expect(roundTrip(CHAINAT, VAN, activityIds(9)).total).toBe(4015)
+      expect(roundTrip(CHAINAT, VAN, activityIds(6)).total).toBe(4227)            // ตักบาตร + ต้อนรับฯ: 3,500 + ข้อ 2 227 + ข้อ 3 0 (กิจกรรมแรกโลตัส) + ข้อ 6
+      expect(roundTrip(CHAINAT, VAN, activityIds(6, 'ตักบาตร')).total).toBe(3727) // โลตัสใกล้กว่าวัด ข้อ 3 = 0
+      expect(roundTrip(CHAINAT, VAN, activityIds(9)).total).toBe(4015)              // ข้อ 3 บางนางแท่น (198 − 162) × 2 ÷ 10 × 39.99 = 288
       expect(roundTrip(CHAINAT, VAN, activityIds(16)).total).toBe(3823)
-      expect(roundTrip(CHAINAT, VAN, activityIds(12)).total).toBe(3500)
+      expect(roundTrip(CHAINAT, VAN, activityIds(12)).total).toBe(3727)
       for (const d of [2, 22, 24, 30]) expect(roundTrip(CHAINAT, VAN, activityIds(d)).total).toBe(3727)
    })
 
-   test('วันที่มี 2 กิจกรรม ส่วนต่างค่าน้ำมันคิดจากกิจกรรมแรก', () => {
-      const diffLine = day => roundTrip(CHAINAT, VAN, activityIds(day)).lines.find(l => l.groupLabel === 'ส่วนต่างค่าน้ำมัน')
-      expect(diffLine(6).formula).toContain('คิดจากกิจกรรมแรก โลตัสแลนด์')
-      expect([6, 10, 13, 17].map(d => roundTrip(CHAINAT, VAN, activityIds(d)).total)).toEqual([4000, 4515, 4000, 4323])
+   test('แยกข้อ 2 ค่าน้ำมันที่เพิ่มขึ้น และข้อ 3 ค่าวิ่งไกลขึ้น (คิดจากกิจกรรมแรก)', () => {
+      const r = roundTrip(CHAINAT, VAN, activityIds(6))
+      expect(r.lines.map(l => l.no)).toEqual([1, 2, 3, 6])
+      expect(r.lines.find(l => l.no === 2).label).toBe('ค่าน้ำมันที่เพิ่มขึ้น')
+      expect(r.lines.find(l => l.no === 3).formula).toContain('คิดจากกิจกรรมแรก โลตัสแลนด์')
+      expect(r.lines.some(l => l.groupLabel)).toBe(false)
+      expect([6, 10, 13, 17].map(d => roundTrip(CHAINAT, VAN, activityIds(d)).total)).toEqual([4227, 4515, 4227, 4323])
    })
 
    test('เพดานราคากลางไป-กลับ ตู้ 3,500 / บัส 13,000 · พักค้างใช้ราคาเต็ม', () => {
       const wk = originOf('เชียงราย', 'เวียงแก่น')
-      const rt = v => roundTrip(wk, v, activityIds(24)).lines.find(l => l.no === 1)
+      const rt = v => roundTrip(wk, v, activityIds(9)).lines.find(l => l.no === 1)
       expect(rt(VAN).amount).toBe(3500)
       expect(rt(VAN).formula).toContain('ราคากลาง 11,000 บาท เกิน 3,500 บาท')
       for (const v of [FAN, AIR1, AIR2]) expect(rt(v).amount).toBe(13000)
-      expect(roundTrip(wk, AIR2, activityIds(24)).total).toBe(16443)
       expect(overnight(wk, AIR2, 'r05').lines.find(l => l.no === 1).amount).toBe(38000)
       // ไม่เกินเพดาน = ราคาเดิม
-      expect(roundTrip(CHAINAT, AIR2, activityIds(24)).lines.find(l => l.no === 1).amount).toBe(10000)
+      expect(roundTrip(CHAINAT, AIR2, activityIds(9)).lines.find(l => l.no === 1).amount).toBe(10000)
       for (const o of origins) {
          for (const v of VEHICLES) {
-            const amt = roundTrip(o, v, activityIds(24)).lines.find(l => l.no === 1).amount
+            const amt = roundTrip(o, v, activityIds(9)).lines.find(l => l.no === 1).amount
             if (amt !== null) expect(amt).toBeLessThanOrEqual(v === VAN ? 3500 : 13000)
          }
       }
    })
 
+   test('ระยะมาวัดเกิน 220 กม.: ข้อ 2 คิดจาก 220 · ข้อ 3 = ระยะไปพื้นที่จัดงาน − ระยะมาวัด', () => {
+      const line = (r, no) => r.lines.find(l => l.no === no)
+      const kl = originOf('นครสวรรค์', 'เก้าเลี้ยว') // มาวัด 228 กม. บางนางแท่น 293 กม.
+      const r = roundTrip(kl, VAN, activityIds(9))
+      expect(line(r, 2).amount).toBe(308)                     // 220 × 2 ÷ 10 × 6.99 = 307.56
+      expect(line(r, 3).amount).toBe(520)                     // (293 − 228) × 2 ÷ 10 × 39.99 = 519.87
+      expect(line(r, 3).formula).toContain('(293 − 228)')
+      expect(r.total).toBe(4328)
+      // ถนนสีขาว: ข้อ 3 = 0
+      expect(line(roundTrip(originOf('เชียงราย', 'เวียงแก่น'), VAN, activityIds(30)), 3).amount).toBe(0)
+      // ไม่เกิน 220 = เหมือนเดิม
+      expect(line(roundTrip(CHAINAT, VAN, activityIds(9)), 2).amount).toBe(227)
+      // พักค้างไม่เกี่ยว (ข้อ 2 ใช้ระยะเต็ม)
+      expect(overnight(kl, VAN, 'r05').lines.find(l => l.no === 2).formula).toContain('228 กม.')
+   })
+
+   test('ไป-กลับ 24 ม.ค.: ราคากลางปกติ · ข้อ 2 จากระยะมาวัดเต็ม · ข้อ 3 = 0', () => {
+      const line = (r, no) => r.lines.find(l => l.no === no)
+      const wk = originOf('เชียงราย', 'เวียงแก่น') // มาวัด 788 กม.
+      const van = roundTrip(wk, VAN, activityIds(24))
+      expect([line(van, 1).amount, line(van, 2).amount, line(van, 3).amount, van.total]).toEqual([11000, 1102, 0, 12102])
+      expect(line(van, 2).formula).toContain('788 กม.')
+      expect(line(van, 3).formula).toContain('จัดที่วัดพระธรรมกาย')
+      expect(roundTrip(wk, AIR2, activityIds(24)).total).toBe(41443)
+      expect(roundTrip(CHAINAT, VAN, activityIds(24)).total).toBe(3727)
+   })
+
+   test('ราคากลางรถตู้ที่ปรับ 2026-11-28', () => {
+      const van = (p, a) => originOf(p, a).prices[VAN]
+      for (const o of origins.filter(x => x.province === 'ร้อยเอ็ด')) expect(o.prices[VAN]).toBe(6500)
+      for (const o of origins.filter(x => x.province === 'พิจิตร')) expect(o.prices[VAN]).toBe(4000)
+      for (const o of origins.filter(x => x.province === 'อุตรดิตถ์')) expect(o.prices[VAN]).toBe(6000)
+      expect(van('แม่ฮ่องสอน', 'สบเมย')).toBe(10500)
+      expect(van('แม่ฮ่องสอน', 'เมืองแม่ฮ่องสอน')).not.toBe(10500)
+   })
+
    test('ไม่ขึ้นกับราคาน้ำมันที่ส่งเข้าไป (ตรึง 39.99)', () => {
       const ids = activityIds(6)
       const a = calculateFare({ origin: CHAINAT, vehicleType: VAN, fuelPrice: 45, mode: MODE_ROUND_TRIP, activityIds: ids })
-      expect(a.total).toBe(4000)
+      expect(a.total).toBe(4227)
    })
 
-   test('ตัวอย่างในคู่มือส่วนต่างต้นทุนค่าน้ำมัน', () => {
-      const diff = (origin, vehicleType, day) =>
-         roundTrip(origin, vehicleType, activityIds(day)).lines.find(l => l.groupLabel === 'ส่วนต่างค่าน้ำมัน').amount
-      const kan = originOf('กาญจนบุรี', 'เมืองกาญจนบุรี')
-      for (const v of VEHICLES) expect(diff(kan, v, 5)).toBe(0)
-      const skm = originOf('สมุทรสงคราม', 'เมืองสมุทรสงคราม')
-      expect([diff(skm, VAN, 5), diff(skm, AIR2, 5), diff(skm, AIR1, 5)]).toEqual([143, 447, 340])
+   test('ข้อ 2 + ข้อ 3 แยกบรรทัด (เลาขวัญ → บางนางแท่น ไกลกว่าวัด / เมืองกาญจนบุรี → โลตัส ใกล้กว่า)', () => {
+      const items = (origin, vehicleType, day) =>
+         roundTrip(origin, vehicleType, activityIds(day)).lines.filter(l => l.no === 2 || l.no === 3).map(l => l.amount)
       const lao = originOf('กาญจนบุรี', 'เลาขวัญ')
-      expect([diff(lao, VAN, 9), diff(lao, AIR2, 9), diff(lao, AIR1, 9)]).toEqual([264, 825, 629])
+      // รวมเท่ากับตัวอย่าง "ส่วนต่างค่าน้ำมัน" ในคู่มือ 264 / 825 / 629 เพราะพื้นที่จัดงานไกลกว่าวัด
+      expect([items(lao, VAN, 9), items(lao, AIR2, 9), items(lao, AIR1, 9)]).toEqual([[200, 64], [625, 200], [476, 153]])
+      const kan = originOf('กาญจนบุรี', 'เมืองกาญจนบุรี')
+      expect(items(kan, VAN, 5)).toEqual([203, 0])
    })
 
    test('เลือกได้วันเดียว', () => {
@@ -183,7 +220,7 @@ test.describe('พักค้าง (ราคา 39.99)', () => {
 })
 
 test.describe('คำตอบผู้ขอ 2026-11-27', () => {
-   test('บูชาข้าวพระจัดที่วัด: วันแรกของรอบ 2–3 → ค่าวิ่งรถออกนอกพื้นที่ 0', () => {
+   test('บูชาข้าวพระจัดที่วัด: วันแรกของรอบ 2–3 → ค่าวิ่งไกลขึ้น 0', () => {
       const r = overnightTicked(CHAINAT, VAN, 'r02', [1, 2, 3])
       const item3 = r.lines.find(l => l.no === 3)
       expect(item3.amount).toBe(0)
@@ -207,7 +244,7 @@ test.describe('คำตอบผู้ขอ 2026-11-27', () => {
    test('รถบัสพัดลม 5.2 กม./ลิตร ทั้งหน้าธรรมยาตราและหน้า /', () => {
       expect(DHAMMAYATRA_FUEL_RATES[FAN]).toBe(5.2)
       expect(FUEL_RATES[FAN]).toBe(5.2)
-      expect(roundTrip(CHAINAT, FAN, activityIds(6)).total).toBe(8500)
+      expect(roundTrip(CHAINAT, FAN, activityIds(6)).total).toBe(8936)
       const on = overnight(CHAINAT, FAN, 'r05')
       expect(on.total).toBe(13321)
       expect(on.lines.find(l => l.no === 2).formula).toContain('÷ 5.2 กม./ลิตร')
@@ -260,6 +297,12 @@ test.describe('รูปแบบการร่วมกิจกรรมต�
       expect(eligibilityOf(originOf('สุพรรณบุรี', 'สองพี่น้อง'))).toBe('roundTripOnly')
       expect(eligibilityOf(CHAINAT)).toBe('choose')
       expect(eligibilityOf(originOf('เชียงราย', 'เวียงแก่น'))).toBe('limited')
+      // กาญจนบุรี ไป-กลับเท่านั้น ยกเว้น 3 อำเภอเลือกได้ทั้งสองแบบ
+      expect(eligibilityOf(originOf('กาญจนบุรี', 'เมืองกาญจนบุรี'))).toBe('roundTripOnly')
+      for (const a of ['ทองผาภูมิ', 'ศรีสวัสดิ์', 'สังขละบุรี']) {
+         expect(eligibilityOf(originOf('กาญจนบุรี', a))).toBe('choose')
+         expect(roundTripDaysFor(originOf('กาญจนบุรี', a))).toBeNull()
+      }
    })
 
    test('จังหวัดพักค้างเท่านั้น ไป-กลับได้เฉพาะ 24 ม.ค.', () => {
