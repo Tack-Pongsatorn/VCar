@@ -32,6 +32,8 @@ import {
    OUT_OF_AREA_FUEL_PRICE_MODE,
    OVERNIGHT_ROUNDS,
    ROUND_TRIP_FUEL_PRICE,
+   SAME_PROVINCE_STANDARD_PRICE,
+   VENUE_PROVINCE,
    ROUND_TRIP_MAX_DAYS,
    STANDARD_PRICE_COLUMN,
    OVERNIGHT_ONLY_PROVINCES,
@@ -447,7 +449,13 @@ export function calculateFare({
    const noCapDay = mode === MODE_ROUND_TRIP && days.length > 0 && days.every(d => ROUND_TRIP_NO_CAP_DAYS.includes(d.date))
    const cap = mode === MODE_ROUND_TRIP && !noCapDay ? ROUND_TRIP_STANDARD_PRICE_CAP[cls] : undefined
    const capped = fullStandardPrice !== null && cap !== undefined && fullStandardPrice > cap
-   const standardPrice = capped ? cap : fullStandardPrice
+   // ไป-กลับ 1 กิจกรรม ที่พื้นที่จัดงานในจังหวัดเดียวกับจุดออกรถ → ราคากลางคงที่ + ไม่มีข้อ 2 (ผู้ขอ 2026-12-14)
+   const sameVenue = mode === MODE_ROUND_TRIP && days.length === 1 && days[0].activities.length === 1
+      && VENUE_PROVINCE[days[0].activities[0].venue] === origin.province ? days[0].activities[0].venue : null
+   const sameNote = sameVenue
+      ? `จุดออกรถอยู่จังหวัดเดียวกับพื้นที่จัดงาน (${VENUES[sameVenue]} จ.${VENUE_PROVINCE[sameVenue]}) และร่วม 1 กิจกรรม` : ''
+   const standardPrice = sameVenue && fullStandardPrice !== null ? SAME_PROVINCE_STANDARD_PRICE[cls]
+      : capped ? cap : fullStandardPrice
    const lines = []
    const perTrip = trips > 1 ? ` × ${trips} เที่ยว` : ''
 
@@ -457,6 +465,7 @@ export function calculateFare({
       label: 'ราคากลาง',
       amount: standardPrice === null ? null : standardPrice * trips,
       formula: standardPrice === null ? 'ยังไม่มีข้อมูลราคากลางของจุดออกรถนี้'
+         : sameVenue ? `${fmt(standardPrice)} บาท (ราคากลาง ${fmt(fullStandardPrice)} บาท · ${sameNote} ปรับเป็น ${fmt(standardPrice)} บาท)`
          : capped ? `${fmt(standardPrice)} บาท${perTrip} (ราคากลาง ${fmt(fullStandardPrice)} บาท เกิน ${fmt(cap)} บาท ไป-กลับปรับเป็น ${fmt(cap)} บาท)`
             : `${fmt(standardPrice)} บาท${perTrip}`,
    })
@@ -464,7 +473,9 @@ export function calculateFare({
    {
       // ข้อ 2 ค่าน้ำมันที่เพิ่มขึ้น — ไป-กลับและพักค้างใช้สูตรเดียวกัน
       // (ไป-กลับเคยรวมข้อ 2 + 3 เป็น "ส่วนต่างค่าน้ำมัน" 2026-11-26 — ผู้ขอให้แยกกลับเหมือนพักค้าง 2026-11-28)
-      if (origin.toWat === null) {
+      if (sameVenue) {
+         lines.push({ no: 2, label: 'ค่าน้ำมันที่เพิ่มขึ้น', amount: 0, quietZero: true, formula: `ไม่มีค่าน้ำมันที่เพิ่มขึ้น เนื่องจาก${sameNote}` })
+      } else if (origin.toWat === null) {
          lines.push({ no: 2, label: 'ค่าน้ำมันที่เพิ่มขึ้น', amount: 0, noData: true, quietZero: true, formula: `ไม่มีข้อมูลระยะทางมาวัดพธก.${NO_DATA_NOTE}` })
       } else if (fuelPrice === null) {
          lines.push({ no: 2, label: 'ค่าน้ำมันที่เพิ่มขึ้น', amount: null, formula: 'ยังไม่ได้ราคาน้ำมัน' })

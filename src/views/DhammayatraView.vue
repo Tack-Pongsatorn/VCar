@@ -290,7 +290,7 @@
             </details>
 
             <p class="dy-source">
-               ราคาน้ำมันที่ใช้คำนวณ {{ FIXED_FUEL_PRICE.toFixed(2) }} บาท/ลิตร (ราคาคงที่ตามประกาศ)
+               คำนวณค่าน้ำมัน(ดีเซล)ที่ราคา {{ FIXED_FUEL_PRICE }} บาท/ลิตร
                · คำนวณเมื่อ {{ formatDateTime(viewedAt) }} น.
             </p>
 
@@ -430,7 +430,7 @@ const originLabel = computed(() => {
 })
 
 
-// ราคาน้ำมันตรึง 39.99 ทั้งไป-กลับและพักค้าง (ผู้ขอ 2026-11-27 "fix rate ค่าน้ำมันที่ 39.99 บาท") — ไม่ดึงราคาบางจากแล้ว
+// ราคาน้ำมันตรึง FIXED_FUEL_PRICE (40) ทั้งไป-กลับและพักค้าง (ผู้ขอ 2026-12-14 เปลี่ยนจาก 39.99) — ไม่ดึงราคาบางจากแล้ว
 const fuelPrice = computed(() => FIXED_FUEL_PRICE)
 
 const standardPrice = computed(() =>

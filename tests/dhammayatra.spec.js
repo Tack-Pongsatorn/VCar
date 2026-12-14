@@ -1,5 +1,5 @@
 // ทดสอบหน้าจอ /dhammayatra บนจอมือถือ (Pixel 7) — กดจริงผ่าน <select> / <label> แบบที่ผู้ใช้กด
-// ยอดเทียบกับ tests/fare.spec.js (ราคาน้ำมันตรึง 39.99 หน้านี้ไม่ดึงราคาบางจากแล้ว จึงไม่ต้องต่อเน็ต)
+// ยอดเทียบกับ tests/fare.spec.js (ราคาน้ำมันตรึง 40 หน้านี้ไม่ดึงราคาบางจากแล้ว จึงไม่ต้องต่อเน็ต)
 import { test, expect } from '@playwright/test'
 
 const total = page => page.locator('.dy-total__num')
@@ -41,7 +41,7 @@ test('ประเภทรถไม่โชว์ราคากลาง แ�
    expect(b.x).toBeGreaterThan(a.x + a.width - 1)
 })
 
-test('ไป-กลับ 6 ม.ค. สองกิจกรรม = 4,227 แยกข้อ 2 / ข้อ 3 ราคาน้ำมันคงที่ 39.99', async ({ page }) => {
+test('ไป-กลับ 6 ม.ค. สองกิจกรรม = 4,227 แยกข้อ 2 / ข้อ 3 ราคาน้ำมัน 40', async ({ page }) => {
    await pickOrigin(page, 'ชัยนาท', 'เนินขาม')
    await pickVehicle(page, 'รถตู้')
    await pickMode(page, 'ไป-กลับ')
@@ -53,7 +53,7 @@ test('ไป-กลับ 6 ม.ค. สองกิจกรรม = 4,227 แ�
    await expect(page.locator('.dy-breakdown')).toContainText('ค่าน้ำมันที่เพิ่มขึ้น')
    await expect(page.locator('.dy-breakdown')).toContainText('ค่าวิ่งไกลขึ้น')
    await expect(page.locator('.dy-breakdown')).not.toContainText('ส่วนต่างค่าน้ำมัน')
-   await expect(page.locator('.dy-source')).toContainText('39.99 บาท/ลิตร (ราคาคงที่ตามประกาศ)')
+   await expect(page.locator('.dy-source')).toContainText('คำนวณค่าน้ำมัน(ดีเซล)ที่ราคา 40 บาท/ลิตร')
    // รายละเอียดกิจกรรมแสดงแค่ชื่อสถานที่ ไม่มีกิโลเมตร
    await expect(day6).not.toContainText('กม.')
    // ไม่มีคำอธิบายท้าย "ดูวิธีคำนวณ"
