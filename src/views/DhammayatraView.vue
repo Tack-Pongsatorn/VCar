@@ -191,8 +191,7 @@
                            </label>
                         </div>
                         <p v-if="selectedStay && !stayIsRoundTrip" class="dy-ask__result">
-                           มาถึงวัดวันที่ {{ dayNum(selectedStay.start) }} ม.ค. · กลับวันที่ {{ dayNum(selectedStay.end) }} ม.ค.
-                           · พัก {{ stayNights }} คืน
+                           ร่วมกิจกรรมวันที่ {{ stayDaysText }} ม.ค. • พักค้าง {{ stayNights }} คืน
                         </p>
                      </div>
 
@@ -217,7 +216,7 @@
             <!-- ไป-กลับ: ติ๊กกิจกรรมได้วันเดียว -->
             <template v-else>
                <p class="dy-hint dy-hint--plain">
-                  ไป-กลับเลือกได้ 1 วัน (ในวันนั้นเลือกได้หลายกิจกรรม) · แตะกิจกรรมวันอื่นจะเปลี่ยนเป็นวันนั้นแทน
+                  ร่วมงานแบบไป-กลับ เลือกได้ทีละ 1 วัน และในวันเดียวกันสามารถเลือกได้หลายกิจกรรม
                </p>
                <div v-for="day in scheduleByDay" :key="day.date" :id="`dy-day-${day.date}`" class="dy-day">
                   <p class="dy-day__date">
@@ -290,8 +289,7 @@
             </details>
 
             <p class="dy-source">
-               คำนวณค่าน้ำมัน(ดีเซล)ที่ราคา {{ FIXED_FUEL_PRICE }} บาท/ลิตร
-               · คำนวณเมื่อ {{ formatDateTime(viewedAt) }} น.
+               คำนวณค่าน้ำมัน(ดีเซล) ที่ราคา {{ FIXED_FUEL_PRICE }} บาท/ลิตร
             </p>
 
             <button type="button" class="dy-btn dy-btn--ghost dy-btn--block" @click="resetAll">
@@ -377,7 +375,6 @@ const roundSelect = ref(null)       // พักค้าง: id รอบใน
 const roundStartSelect = ref(null)  // พักค้าง: มาถึงวันไหน (เฉพาะรอบที่มาก่อนได้; null = วันแรกที่บังคับ)
 const roundEndSelect = ref(null)    // พักค้าง: อยู่ถึงวันไหน (เฉพาะรอบที่อยู่ต่อได้; null = วันสุดท้ายที่บังคับ)
 const stayActivitySelect = ref([])  // พักค้าง: รอบที่มี stays — กิจกรรมที่ติ๊กในคำถาม "มาร่วมกิจกรรมอะไร"
-const viewedAt = ref(new Date())
 const resultEl = ref(null)
 const resultInView = ref(false)
 
@@ -430,7 +427,7 @@ const originLabel = computed(() => {
 })
 
 
-// ราคาน้ำมันตรึง FIXED_FUEL_PRICE (40) ทั้งไป-กลับและพักค้าง (ผู้ขอ 2026-12-14 เปลี่ยนจาก 39.99) — ไม่ดึงราคาบางจากแล้ว
+// ราคาน้ำมันตรึง FIXED_FUEL_PRICE (41) ทั้งไป-กลับและพักค้าง (ผู้ขอ 2026-12-15 เปลี่ยนจาก 40) — ไม่ดึงราคาบางจากแล้ว
 const fuelPrice = computed(() => FIXED_FUEL_PRICE)
 
 const standardPrice = computed(() =>
@@ -528,6 +525,11 @@ function toggleStayActivity(a, checked) {
    stayActivitySelect.value = stayChoicesView.value.filter(x => dates.includes(x.date)).map(x => x.id)
 }
 // ติ๊กชุดที่เป็นแบบไป-กลับ (รอบ 21–24 ติ๊ก 24 อย่างเดียว) → บอกให้เลือกไป-กลับ ไม่คำนวณ
+// วันที่ติ๊กกิจกรรม เช่น "21, 22 และ 24" (ผู้ขอ 2026-12-15 แทน "มาถึงวัดวันที่ X · กลับวันที่ Y")
+const stayDaysText = computed(() => {
+   const nums = [...choiceDates(selectedRound.value, stayActivitySelect.value)].sort().map(dayNum)
+   return nums.length > 1 ? `${nums.slice(0, -1).join(', ')} และ ${nums[nums.length - 1]}` : nums.join('')
+})
 const stayIsRoundTrip = computed(() =>
    isRoundTripChoiceSet(selectedRound.value, choiceDates(selectedRound.value, stayActivitySelect.value))
 )
@@ -671,10 +673,6 @@ watch(amphurSelect, () => {
    pointKeySelect.value = autoPoint()
 })
 
-watch(result, (r) => {
-   if (r) viewedAt.value = new Date()
-})
-
 // ติดตามว่าผลลัพธ์อยู่ในจอหรือยัง เพื่อซ่อน/โชว์แถบยอดรวมด้านล่าง
 let observer = null
 watch(resultEl, (el, oldEl) => {
@@ -739,14 +737,6 @@ const formatFullDate = (isoDate) => new Intl.DateTimeFormat('th-TH', {
    month: 'long',
    year: 'numeric',
 }).format(new Date(`${isoDate}T00:00:00`))
-
-const formatDateTime = (date) => new Intl.DateTimeFormat('th-TH', {
-   day: 'numeric',
-   month: 'long',
-   year: 'numeric',
-   hour: '2-digit',
-   minute: '2-digit',
-}).format(date || new Date())
 </script>
 
 <style scoped>
