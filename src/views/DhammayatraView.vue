@@ -343,6 +343,7 @@ import {
    toggleChoiceDate,
    isRoundTripChoiceSet,
    validateSelection,
+   OUT_OF_AREA_NAME,
 } from '@/utils/dhammayatraFare'
 import { VEHICLE_TYPES } from '@/utils/fuel'
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
@@ -355,7 +356,7 @@ const LEAD_PARTS = SCHEDULE_TITLE.split(/ (?=วันที่)/)
 const GROUP_LABELS = {
    1: 'ราคากลาง',
    2: 'ค่าน้ำมันที่เพิ่มขึ้น',
-   3: 'ค่าวิ่งไกลขึ้น',
+   3: OUT_OF_AREA_NAME, // ใช้คำเดียวกับหน้าค่ารถใน mbus (ผู้ขอ 2026-12-16 — เดิม ค่าวิ่งไกลขึ้น)
    4: 'ค่าพักค้าง',
    5: 'ค่าวิ่งรถจากวัดพระธรรมกายไปพื้นที่จัดกิจกรรม',
    6: 'ค่าร่วมงาน 2 กิจกรรมในวันเดียว',
@@ -517,7 +518,7 @@ const selectedRound = computed(() => (roundSelect.value ? findRound(roundSelect.
 const selectedStay = computed(() =>
    roundStayForDates(selectedRound.value, choiceDates(selectedRound.value, stayActivitySelect.value))
 )
-// ติ๊กกิจกรรม → ติ๊กกิจกรรมของวันใน round.autoTick ให้ด้วย (เช่น รอบ 21–24 ติ๊ก 21 → 22, ติ๊ก 22 → 24)
+// ติ๊กกิจกรรม → ติ๊กกิจกรรมของวันใน round.autoTick ให้ด้วย (เช่น รอบ 21–24 ติ๊ก 21 หรือ 22 → ได้ทั้งสองวัน)
 // เอาติ๊กออกแล้วเหลือชุดที่พักค้างไม่ได้ → ปรับเป็นชุดที่ใช้ได้ (round.choiceSets, ดู toggleChoiceDate)
 function toggleStayActivity(a, checked) {
    const round = selectedRound.value
@@ -647,7 +648,7 @@ const groups = computed(() => {
       // ยอด 0 ที่อธิบายยาว (ข้อ 3) โชว์ 0 เฉย ๆ คำอธิบายอยู่ใน "ดูวิธีคำนวณ"
       else if (g.amount === 0 && g.no !== 3 && !g.lines[0].quietZero) note = g.lines[0].formula
       // โชว์วิธีคิดสั้น ๆ เฉพาะเมื่อมีอะไรมากกว่ายอด (เช่น "× 1 คืน", "(6 ม.ค. 70)") — ถ้าเป็นแค่ "500 บาท" ซ้ำกับยอดอยู่แล้ว
-      else if (SHORT_FORMULA_GROUPS.includes(g.no) && /[×(]/.test(g.lines[0].formula)) note = g.lines[0].formula
+      else if (SHORT_FORMULA_GROUPS.includes(g.no) && /[×(]|อัตรางานบุญ/.test(g.lines[0].formula)) note = g.lines[0].formula // อัตรางานบุญ 1 ม.ค. (2026-12-20)
       return { ...g, note }
    })
 })
@@ -657,7 +658,8 @@ const missingLabels = computed(() => groups.value.filter(g => g.amount === null)
 const modeSummary = computed(() => {
    const r = result.value
    if (!r) return ''
-   if (effectiveMode.value === MODE_ROUND_TRIP) return `ไป-กลับ · ${r.activityCount} กิจกรรม`
+   // ไป-กลับบอกวันที่ด้วยเหมือนพักค้าง (ผู้ขอ 2026-12-25) — เลือกได้วันเดียว
+   if (effectiveMode.value === MODE_ROUND_TRIP) return `ไป-กลับ (${dayNum(r.days[0].date)} ม.ค.) · ${r.activityCount} กิจกรรม`
    const first = dayNum(r.stayDays[0])
    const last = dayNum(r.stayDays[r.stayDays.length - 1])
    return `พักค้าง ${r.nights} คืน (${first}–${last} ม.ค.) · ${r.activityCount} กิจกรรม`

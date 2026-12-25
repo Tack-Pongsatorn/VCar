@@ -8,13 +8,14 @@
 // องค์ประกอบค่ารถ (เลขข้อตามเอกสาร):
 //   1 ราคากลาง                 ต่อเที่ยว จุดออกรถ ↔ วัดพธก.
 //   2 ค่าน้ำมันที่เพิ่มขึ้น          ต่อเที่ยว จากระยะทางมาวัดพธก. (ไป-กลับและพักค้าง)
+//                               ไป-กลับ: FUEL_DIFF_PROVINCES = ส่วนต่างค่าน้ำมัน (ติดลบ = 0)
 //   3 ค่าวิ่งไกลขึ้น        พักค้าง สูตร 3.2: (ไปที่จัดงาน + ที่จัดงานมาวัด − มาวัด) ไม่คูณ 2 ใช้พื้นที่จัดงานของวันแรกในรอบ
-//                               ไป-กลับ สูตร 3.1: (ไปที่จัดงาน − มาวัด) × 2 ใช้พื้นที่จัดงานของกิจกรรมแรกของวัน
+//                               ไป-กลับ สูตร 3.1: (ไปที่จัดงาน − มาวัด) × 2 ใช้พื้นที่จัดงานที่ไกลที่สุดของวัน
 //                               — ไม่คิดใน NO_OUT_OF_AREA_PROVINCES, กิจกรรมในวัด/ถนนสีขาว = 0
 //   (2026-11-26 ถึง 11-28 ไป-กลับรวมข้อ 2 + 3 เป็น "ส่วนต่างค่าน้ำมัน" — ผู้ขอให้แยกกลับ)
 //   4 ค่าพักค้าง                 ต่อคืน (พักค้าง) จำนวนคืน = จำนวนวันในรอบที่พัก − 1 (วันติดกันตามปฏิทิน)
 //   5 ค่าวิ่ง วัดพธก. → ที่จัดงาน    เหมาครั้งเดียวต่อรอบ (พักค้าง) ถ้ารอบนั้นมีกิจกรรมนอกวัด — ไม่ใช่ต่อวัน (2026-11-13)
-//   6 ร่วม 2 กิจกรรมในวันเดียว      ต่อวันที่มีตั้งแต่ 2 กิจกรรม (ไป-กลับ: ที่ติ๊ก / พักค้าง: ในตาราง)
+//   6 ร่วม 2 กิจกรรมในวันเดียว (17 ม.ค. อัตราต่ำกว่าวันอื่น)      ต่อวันที่มีตั้งแต่ 2 กิจกรรม (ไป-กลับ: ที่ติ๊ก / พักค้าง: ในตาราง)
 //
 // ผู้ขอฟีเจอร์กำหนด 2026-11-13: "รถไป-กลับ ค่ารถประกอบด้วยข้อ 1, 2 และ 3 / รถพักค้าง ข้อ 1, 2, 3, 4, 5 และ 6"
 // แล้วแก้ทีหลังวันเดียวกัน: "รถไปกลับ ถ้าไป 2 กิจกรรม จะได้ค่าร่วมงาน 2 กิจกรรมด้วย"
@@ -25,8 +26,17 @@
 import {
    DHAMMAYATRA_FUEL_RATES as FUEL_RATES, // อัตราสิ้นเปลืองของหน้าธรรมยาตรา (ตอนนี้เท่ากับ fuel.js)
    BOOKABLE_ACTIVITIES,
+   BOON_RATE_CAP,
+   BOON_RATE_DAYS,
+   BOON_RATE_OVERNIGHT_OVER,
+   BOON_RATE_OVERNIGHT_STAY,
+   BOON_RATE_VAN_DIVISOR,
+   BOON_RATE_VAN_FROM,
    FLAT_RATES,
+   TWO_ACTIVITIES_RATE_BY_DAY,
    FUEL_BASE_PRICE,
+   FUEL_DIFF_PROVINCES,
+   NO_OUT_OF_AREA_BY_VENUE,
    NO_OUT_OF_AREA_PROVINCES,
    NO_OUT_OF_AREA_VENUES,
    OUT_OF_AREA_FUEL_PRICE_MODE,
@@ -38,7 +48,6 @@ import {
    STANDARD_PRICE_COLUMN,
    OVERNIGHT_ONLY_PROVINCES,
    BOTH_MODES_AMPHURS,
-   ROUND_TRIP_ONLY_PROVINCES,
    ROUND_TRIP_OPEN_DAYS,
    VEHICLE_CLASS,
    ROUND_TRIP_STANDARD_PRICE_CAP,
@@ -93,13 +102,38 @@ export function findStandardPrice(origin, vehicleType) {
    return Number.isFinite(price) ? price : null
 }
 
+// อัตรางานบุญ (ใช้แทนราคากลางเฉพาะ BOON_RATE_DAYS — ผู้ขอ 2026-12-20) → { price, formula } หรือ null ถ้าไม่มีราคากลาง
+//   รถตู้ = ราคากลางรถบัสแอร์ 2 ชั้น ÷ 5 (ปัดเป็นบาท) ไม่เกิน 4,000 · รถบัส = ราคากลางประเภทนั้น ไม่เกิน 14,000
+export function boonRatePrice(origin, vehicleType) {
+   const cls = vehicleClassOf(vehicleType)
+   const cap = BOON_RATE_CAP[cls]
+   if (cls === 'van') {
+      const base = findStandardPrice(origin, BOON_RATE_VAN_FROM)
+      if (base === null) return null
+      const raw = Math.round(base / BOON_RATE_VAN_DIVISOR)
+      const price = Math.min(raw, cap)
+      return {
+         price,
+         formula: `อัตรางานบุญ = ราคากลางรถบัสแอร์ 2 ชั้น ${fmt(base)} ÷ ${BOON_RATE_VAN_DIVISOR} = ${fmt(raw)} บาท`
+            + (raw > cap ? ` เกิน ${fmt(cap)} บาท ปรับเป็น ${fmt(cap)} บาท` : ''),
+      }
+   }
+   const base = findStandardPrice(origin, vehicleType)
+   if (base === null) return null
+   const price = Math.min(base, cap)
+   return {
+      price,
+      formula: `อัตรางานบุญ = ราคากลาง ${fmt(base)} บาท` + (base > cap ? ` เกิน ${fmt(cap)} บาท ปรับเป็น ${fmt(cap)} บาท` : ''),
+   }
+}
+
 // แบบการร่วมงานที่จุดออกรถนี้เลือกได้ — ตามจังหวัด (ผู้ขอฟีเจอร์ส่งมา 2026-11-26 แทนเกณฑ์ราคากลางเดิม)
-// 'roundTripOnly' = ไป-กลับเท่านั้น
+// 'roundTripOnly' = ไป-กลับเท่านั้น (ไม่มีจังหวัดไหนได้ค่านี้แล้วตั้งแต่ 2026-12-20)
 // 'limited'       = พักค้าง หรือไป-กลับเฉพาะ ROUND_TRIP_OPEN_DAYS (2, 24 ม.ค.) — จังหวัดพักค้างเท่านั้น (แก้ 2026-11-27)
 // 'choose'        = เลือกได้ทั้งสองแบบ ไป-กลับได้ทุกวัน (รวมอำเภอใน BOTH_MODES_AMPHURS)
 export function eligibilityOf(origin) {
    if (BOTH_MODES_AMPHURS[origin?.province]?.includes(origin?.amphur)) return 'choose'
-   if (ROUND_TRIP_ONLY_PROVINCES.includes(origin?.province)) return 'roundTripOnly'
+   // 16 จังหวัดไป-กลับเท่านั้น (ROUND_TRIP_ONLY_PROVINCES) เลือกพักค้างได้ด้วยแล้ว (ผู้ขอ 2026-12-20 "ให้ทุกจังหวัดเลือกร่วมกิจกรรมแบบพักค้างได้") → 'choose'
    if (OVERNIGHT_ONLY_PROVINCES.includes(origin?.province)) return 'limited'
    return 'choose'
 }
@@ -167,8 +201,8 @@ function datesBetween(start, end) {
 
 // รอบที่มี stays: ผู้ใช้ติ๊กกิจกรรมที่มาร่วม (เลือกได้หลายอัน — ผู้ขอ 2026-11-27 "มาร่วมกิจกรรมอะไรของแต่ละวัน ก็เลือกได้หลายอัน")
 // แล้วระบบหาช่วงวันพักจาก stays: ต้องครอบวันแรก–วันสุดท้ายที่ติ๊ก · เลือกช่วงที่มาถึงวันเดียวกับกิจกรรมแรกก่อน แล้วสั้นที่สุด
-//   รอบ 21–24: {21,22}→21–22 · {21}→21–22 · {22}→22–23 · {24}→23–24 · {22,24}→22–24 · {21,24}/{21,22,24}→21–24
-//   รอบ 2–3:   {1,…}→1–3 · {2}/{3}/{2,3}→2–3
+//   รอบ 2–3:   {2,3}→2–3 · {1,2,3}→1–3 (2 และ 3 บังคับ — ผู้ขอ 2026-12-17)
+//   รอบ 21–24: {21,22}→21–22 · {21,22,24}→21–24 (21 และ 22 บังคับ — ผู้ขอ 2026-12-16)
 export function roundStayForDates(round, dates) {
    if (!round || !round.stays.length || !dates || !dates.length) return null
    const sorted = [...dates].sort()
@@ -286,7 +320,7 @@ export function validateSelection({ mode, activityIds, roundId, roundStartDay = 
    return null
 }
 
-// ไม่มีข้อมูลระยะทาง (จุดออกรถบนเกาะ 7 จุด) → แสดงเป็น 0 ไม่ใช่ "ไม่มีข้อมูล" สีแดง (ผู้ขอตอบ 2026-11-27 "แสดงเป็น 0")
+// ไม่มีข้อมูลระยะทาง (จุดออกรถบนเกาะ 6 จุด) → แสดงเป็น 0 ไม่ใช่ "ไม่มีข้อมูล" สีแดง (ผู้ขอตอบ 2026-11-27 "แสดงเป็น 0")
 const NO_DATA_NOTE = ' จึงไม่คิดในข้อนี้'
 
 function fmt(n) {
@@ -297,32 +331,75 @@ const isAtWat = a => a.venue === VENUE_AT_WAT
 // ข้อ 5: กิจกรรมที่ต้องวิ่งรถจากวัดออกไป — ไม่นับวัดพระธรรมกาย และสถานที่ใน NO_OUT_OF_AREA_VENUES (ถนนสีขาว)
 const needsWatToVenue = a => !isAtWat(a) && !NO_OUT_OF_AREA_VENUES.includes(a.venue)
 
+// ชื่อข้อ 3 ที่ผู้ใช้เห็น ทั้งหัวข้อและคำอธิบาย (ผู้ใช้ขอ 2026-12-16 ใช้คำนี้แทน "ค่าวิ่งไกลขึ้น" ทุกจุด)
+export const OUT_OF_AREA_NAME = 'ค่าวิ่งรถจากจุดออกรถไปพื้นที่จัดกิจกรรม (กรณีวิ่งไกลขึ้นกว่ามาวัดพระธรรมกาย)'
+
+// กติกา 9 ธ.ค. 69 ข้อ 6: จังหวัดนี้เบิกค่าวิ่งไกลขึ้นของพื้นที่จัดงานนี้ไม่ได้
+const cannotClaim = (origin, venue) => (NO_OUT_OF_AREA_BY_VENUE[venue] || []).includes(origin.province)
+const cannotClaimText = (origin, venues) =>
+   `จ.${origin.province} เบิก${OUT_OF_AREA_NAME} ไม่ได้ สำหรับกิจกรรมที่${venues.map(v => VENUES[v]).join(' และ')}`
+
 function fmt2(n) {
    return Number(n).toLocaleString('th-TH', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
 }
 
+// ข้อ 2 ของไป-กลับ เฉพาะ FUEL_DIFF_PROVINCES: ส่วนต่างค่าน้ำมัน (ผู้ขอ 2026-12-15) — จังหวัดอื่นคิดจากระยะมาวัดอย่างเดียว
+//   ค่าน้ำมันไปพื้นที่จัดงานที่ราคาปัจจุบัน < ค่าน้ำมันมาวัดที่ราคาฐาน 33 (รวมในราคากลางแล้ว) → ไม่มีค่าน้ำมันที่เพิ่มขึ้น
+//   ร่วม 2 กิจกรรม เทียบจากแห่งที่ไกลกว่า · วัด/ถนนสีขาว = ระยะมาวัด · ใช้ระยะจริงทั้งคู่ (ไม่ใช้เพดาน 220 กม.)
+//   ไม่มีข้อมูลระยะทางแห่งใดแห่งหนึ่ง = เทียบไม่ได้ → คิดข้อ 2 ตามปกติ
+// คืน { far, venueCost, watCost } (ไม่ปัดเศษ) หรือ null ถ้าเทียบไม่ได้
+function venueFuelCompare(activities, origin, vehicleType, fuelPrice) {
+   const trips = activities.map(a => ({ venue: a.venue, km: (needsWatToVenue(a) ? origin[a.venue] : origin.toWat) ?? null }))
+   if (!trips.length || origin.toWat === null || trips.some(t => t.km === null)) return null
+   const far = trips.reduce((best, t) => (t.km > best.km ? t : best))
+   const rate = FUEL_RATES[vehicleType]
+   const venueCost = far.km * 2 / rate * fuelPrice
+   const watCost = origin.toWat * 2 / rate * FUEL_BASE_PRICE
+   return { far, venueCost, watCost }
+}
+
+// ข้อความเหตุผลที่ไม่ได้ข้อ 2 หรือ null ถ้ายังได้
+function nearVenueNoFuelText(cmp, origin, vehicleType, fuelPrice) {
+   if (!cmp || cmp.venueCost >= cmp.watCost) return null
+   const { far, venueCost, watCost } = cmp
+   const rate = FUEL_RATES[vehicleType]
+   return `ไม่มีค่าน้ำมันที่เพิ่มขึ้น เนื่องจากค่าน้ำมันไป${VENUES[far.venue]} (${fmt(far.km)} กม. × 2 ÷ ${rate} กม./ลิตร × ${fmt(fuelPrice)} บาท = ${fmt(venueCost)} บาท)`
+      + ` น้อยกว่าค่าน้ำมันมาวัดพระธรรมกาย (${fmt(origin.toWat)} กม. × 2 ÷ ${rate} กม./ลิตร × ${FUEL_BASE_PRICE} บาท = ${fmt(watCost)} บาท)`
+}
+
+// จังหวัดใน FUEL_DIFF_PROVINCES ที่ไปพื้นที่จัดงานนอกวัด → ข้อ 2 คิดจากส่วนต่างค่าน้ำมัน (กิจกรรมในวัด/ถนนสีขาวคิดแบบเดิม)
+const usesFuelDiff = (origin, activities) => FUEL_DIFF_PROVINCES.includes(origin.province) && activities.some(needsWatToVenue)
+
 // ข้อ 3 ของไป-กลับ (เอกสารข้อ 3.1): (ระยะจุดออกรถ → พื้นที่จัดงาน − ระยะจุดออกรถ → วัดพธก.) × 2 ÷ กม./ลิตร × ราคาน้ำมันเต็ม
-//   ใช้พื้นที่จัดงานของกิจกรรมแรกของวัน (ผู้ขอ 2026-11-27) · ใกล้กว่าวัด = 0 (ไม่หักคืน)
+//   ร่วม 2 กิจกรรม ใช้พื้นที่จัดงานที่ไกลกว่า (ผู้ขอ 2026-12-15 — เดิม 2026-11-27 ใช้กิจกรรมแรกของวัน) · ใกล้กว่าวัด = 0 (ไม่หักคืน)
 //   หักระยะมาวัดเต็มเสมอ แม้เกิน 220 กม. (ผู้ขอแก้ 2026-11-29 — วันที่ 28 เคยหักแค่ 220)
 //   วัดพธก. / NO_OUT_OF_AREA_VENUES (ถนนสีขาว) = 0 เสมอ แม้ระยะมาวัดเกิน 220 (ผู้ขอยืนยัน 2026-11-28)
 //   NO_OUT_OF_AREA_PROVINCES = 0
 // (2026-11-26 ถึง 11-28 ไป-กลับใช้ "ส่วนต่างค่าน้ำมัน" แทนข้อ 2 + 3 — ผู้ขอให้แยกกลับเหมือนพักค้าง)
 function roundTripOutOfAreaLine(when, activities, origin, vehicleType, fuelPrice) {
    const venueNames = [...new Set(activities.map(a => VENUES[a.venue]))].join(' + ')
-   const label = `ค่าวิ่งไกลขึ้น — ${when} (${venueNames})`
-   // กิจกรรมแรกของวัน (activities ตามลำดับปฏิทิน เช่น 6 ม.ค. ตักบาตรโลตัสแลนด์ ก่อนต้อนรับฯ บางนางแท่น)
-   const first = [...activities].sort((x, y) => BOOKABLE_ACTIVITIES.indexOf(x) - BOOKABLE_ACTIVITIES.indexOf(y))[0]
-   const v = first.venue
+   const label = `${OUT_OF_AREA_NAME} — ${when} (${venueNames})`
+   // กิจกรรมที่พื้นที่จัดงานไกลจากจุดออกรถที่สุด (วัด/ถนนสีขาว/จังหวัดที่เบิกไม่ได้ = ระยะมาวัด, ไม่มีข้อมูล = ใกล้สุด, เท่ากัน = กิจกรรมแรกตามปฏิทิน)
+   const kmOf = a => (needsWatToVenue(a) && !cannotClaim(origin, a.venue) ? origin[a.venue] : origin.toWat) ?? -1
+   const farthest = [...activities]
+      .sort((x, y) => BOOKABLE_ACTIVITIES.indexOf(x) - BOOKABLE_ACTIVITIES.indexOf(y))
+      .reduce((best, a) => (kmOf(a) > kmOf(best) ? a : best))
+   const v = farthest.venue
    const multi = new Set(activities.map(a => a.venue)).size > 1
    const borrowed = VENUE_DISTANCE_FROM[v] ? ` (ใช้ระยะทางของ${VENUES[VENUE_DISTANCE_FROM[v]]})` : ''
-   const which = multi ? `คิดจากกิจกรรมแรก ${VENUES[v]}${borrowed} · ` : borrowed ? `${VENUES[v]}${borrowed} · ` : ''
+   const blocked = [...new Set(activities.map(a => a.venue).filter(x => cannotClaim(origin, x)))]
+   const which = multi && blocked.length ? `คิดจาก${VENUES[v]}${borrowed} (${cannotClaimText(origin, blocked)}) · `
+      : multi ? `คิดจากพื้นที่จัดงานที่ไกลกว่า ${VENUES[v]}${borrowed} · ` : borrowed ? `${VENUES[v]}${borrowed} · ` : ''
    if (NO_OUT_OF_AREA_PROVINCES.includes(origin.province)) {
       return { no: 3, label, amount: 0, formula: `ไม่คิดสำหรับจุดออกรถใน ${NO_OUT_OF_AREA_PROVINCES.join(' ')}` }
    }
-   const atWat = isAtWat(first) || NO_OUT_OF_AREA_VENUES.includes(v)
-   const atWatText = isAtWat(first) ? 'จัดที่วัดพระธรรมกาย' : `${VENUES[v]} นับเหมือนจัดที่วัด`
+   if (blocked.length && activities.every(a => blocked.includes(a.venue) || !needsWatToVenue(a))) {
+      return { no: 3, label, amount: 0, formula: cannotClaimText(origin, blocked) }
+   }
+   const atWat = isAtWat(farthest) || NO_OUT_OF_AREA_VENUES.includes(v)
+   const atWatText = isAtWat(farthest) ? 'จัดที่วัดพระธรรมกาย' : `${VENUES[v]} นับเหมือนจัดที่วัด`
    if (atWat) {
-      return { no: 3, label, amount: 0, formula: `${which}ไม่มีค่าวิ่งไกลขึ้น เนื่องจาก${atWatText}` }
+      return { no: 3, label, amount: 0, formula: `${which}ไม่มี${OUT_OF_AREA_NAME} เนื่องจาก${atWatText}` }
    }
    if (origin.toWat === null) {
       return { no: 3, label, amount: 0, noData: true, quietZero: true, formula: `ไม่มีข้อมูลระยะทางมาวัดพธก. จากจุดออกรถนี้${NO_DATA_NOTE}` }
@@ -338,9 +415,14 @@ function roundTripOutOfAreaLine(when, activities, origin, vehicleType, fuelPrice
          no: 3,
          label,
          amount: 0,
-         formula: `${which}ไม่มีค่าวิ่งไกลขึ้น เนื่องจากระยะทางจากจุดออกรถไปพื้นที่จัดงาน (${fmt(venueKm)} กม.)`
+         formula: `${which}ไม่มี${OUT_OF_AREA_NAME} เนื่องจากระยะทางจากจุดออกรถไปพื้นที่จัดงาน (${fmt(venueKm)} กม.)`
             + ` ไม่มากกว่าระยะทางจากจุดออกรถไปวัดพระธรรมกาย (${fmt(origin.toWat)} กม.)`,
       }
+   }
+   // จังหวัดเดียวกับพื้นที่จัดงาน + 1 กิจกรรม ไม่มีข้อ 2 จึงยังคิดข้อ 3 ตามปกติ
+   const sameProvinceSingle = activities.length === 1 && VENUE_PROVINCE[v] === origin.province
+   if (usesFuelDiff(origin, activities) && !sameProvinceSingle) {
+      return { no: 3, label, amount: 0, formula: 'ไม่คิดซ้ำ เนื่องจากระยะที่ไกลกว่ามาวัดพระธรรมกาย รวมอยู่ในค่าน้ำมันที่เพิ่มขึ้นแล้ว' }
    }
    const priceText = OUT_OF_AREA_FUEL_PRICE_MODE === 'full' ? `${fmt(fuelPrice)}` : `(${fmt(fuelPrice)} − ${FUEL_BASE_PRICE})`
    return {
@@ -370,13 +452,17 @@ function oneWayFuelCost(vehicleType, km, fuelPrice) {
 //   ถ้าวันแรกมีหลายพื้นที่จัดงาน ใช้แห่งที่อ้อมมากที่สุด (ตอนนี้ไม่มีรอบไหนที่วันแรกมี 2 กิจกรรม)
 function overnightOutOfAreaLine(when, activities, origin, vehicleType, fuelPrice) {
    const venueNames = [...new Set(activities.map(a => VENUES[a.venue]))].join(' + ')
-   const label = `ค่าวิ่งไกลขึ้น — ${when} (${venueNames})`
+   const label = `${OUT_OF_AREA_NAME} — ${when} (${venueNames})`
    const exempt = [...new Set(activities.filter(a => !isAtWat(a) && NO_OUT_OF_AREA_VENUES.includes(a.venue)).map(a => a.venue))]
-   const outside = [...new Set(activities.filter(a => !isAtWat(a) && !exempt.includes(a.venue)).map(a => a.venue))]
+   const away = [...new Set(activities.filter(a => !isAtWat(a) && !exempt.includes(a.venue)).map(a => a.venue))]
+   const outside = away.filter(v => !cannotClaim(origin, v))
+   if (away.length && outside.length === 0) {
+      return { no: 3, label, amount: 0, formula: cannotClaimText(origin, away) }
+   }
    if (outside.length === 0) {
       const formula = exempt.length === 0
-         ? 'ไม่มีค่าวิ่งไกลขึ้น เนื่องจากจัดที่วัดพระธรรมกาย'
-         : `ไม่มีค่าวิ่งไกลขึ้น สำหรับกิจกรรมที่${[
+         ? `ไม่มี${OUT_OF_AREA_NAME} เนื่องจากจัดที่วัดพระธรรมกาย`
+         : `ไม่มี${OUT_OF_AREA_NAME} สำหรับกิจกรรมที่${[
             ...(activities.some(isAtWat) ? [VENUES[VENUE_AT_WAT]] : []),
             ...exempt.map(v => VENUES[v]),
          ].join(' และ')}`
@@ -407,7 +493,7 @@ function overnightOutOfAreaLine(when, activities, origin, vehicleType, fuelPrice
          no: 3,
          label,
          amount: 0,
-         formula: `${which}ไม่มีค่าวิ่งไกลขึ้น เนื่องจากระยะทางจากจุดออกรถไปพื้นที่จัดงานแล้วมาวัด ${parts}`
+         formula: `${which}ไม่มี${OUT_OF_AREA_NAME} เนื่องจากระยะทางจากจุดออกรถไปพื้นที่จัดงานแล้วมาวัด ${parts}`
             + ' ไม่มากกว่าระยะทางจากจุดออกรถมาวัดพระธรรมกาย',
       }
    }
@@ -446,26 +532,40 @@ export function calculateFare({
    const fullStandardPrice = findStandardPrice(origin, vehicleType)
    // ไป-กลับ: ราคากลางเกินเพดาน (ตู้ 3,500 / บัส 13,000) ปรับลงเป็นเพดาน
    // ไป-กลับวันที่อยู่ใน ROUND_TRIP_NO_CAP_DAYS (24 ม.ค.) ไม่ใช้เพดานราคากลาง และไม่ใช้เพดาน 220 กม. ของข้อ 2
-   const noCapDay = mode === MODE_ROUND_TRIP && days.length > 0 && days.every(d => ROUND_TRIP_NO_CAP_DAYS.includes(d.date))
+   // อัตรางานบุญแทนราคากลาง (ผู้ขอ 2026-12-20): ไป-กลับ 1 ม.ค. เสมอ
+   // พักค้างเฉพาะช่วง 1–2 ม.ค. และราคากลางเกิน ตู้ 3,500 / บัส 13,000 · 1+2+3 และ 2+3 ใช้ราคากลางปกติ (ผู้ขอแก้รอบ 2 วันเดียวกัน)
+   const boonDay = mode === MODE_ROUND_TRIP
+      ? days.length > 0 && days.every(d => BOON_RATE_DAYS.includes(d.date))
+      : stayDays.join() === BOON_RATE_OVERNIGHT_STAY.join()
+         && fullStandardPrice !== null && fullStandardPrice > BOON_RATE_OVERNIGHT_OVER[cls]
+   const boon = boonDay ? boonRatePrice(origin, vehicleType) : null
+   // ไป-กลับอัตรางานบุญไม่ใช้เพดานราคากลางไป-กลับ และข้อ 2 คิดระยะมาวัดเต็ม เหมือน 24 ม.ค.
+   const noCapDay = mode === MODE_ROUND_TRIP && days.length > 0
+      && days.every(d => ROUND_TRIP_NO_CAP_DAYS.includes(d.date) || BOON_RATE_DAYS.includes(d.date))
    const cap = mode === MODE_ROUND_TRIP && !noCapDay ? ROUND_TRIP_STANDARD_PRICE_CAP[cls] : undefined
    const capped = fullStandardPrice !== null && cap !== undefined && fullStandardPrice > cap
-   // ไป-กลับ 1 กิจกรรม ที่พื้นที่จัดงานในจังหวัดเดียวกับจุดออกรถ → ราคากลางคงที่ + ไม่มีข้อ 2 (ผู้ขอ 2026-12-14)
+   // ไป-กลับ 1 กิจกรรม ที่พื้นที่จัดงานในจังหวัดเดียวกับจุดออกรถ → ราคากลางไม่เกิน ตู้ 2,000 / บัส 6,000 + ไม่มีข้อ 2
+   // (ผู้ขอ 2026-12-14 · แก้ 2026-12-15: ราคากลางเดิมต่ำกว่า ใช้ราคาเดิม)
    const sameVenue = mode === MODE_ROUND_TRIP && days.length === 1 && days[0].activities.length === 1
       && VENUE_PROVINCE[days[0].activities[0].venue] === origin.province ? days[0].activities[0].venue : null
    const sameNote = sameVenue
       ? `จุดออกรถอยู่จังหวัดเดียวกับพื้นที่จัดงาน (${VENUES[sameVenue]} จ.${VENUE_PROVINCE[sameVenue]}) และร่วม 1 กิจกรรม` : ''
-   const standardPrice = sameVenue && fullStandardPrice !== null ? SAME_PROVINCE_STANDARD_PRICE[cls]
-      : capped ? cap : fullStandardPrice
+   const basePrice = boonDay ? (boon ? boon.price : null) : fullStandardPrice
+   const standardPrice = sameVenue && basePrice !== null ? Math.min(basePrice, SAME_PROVINCE_STANDARD_PRICE[cls])
+      : capped ? cap : basePrice
    const lines = []
    const perTrip = trips > 1 ? ` × ${trips} เที่ยว` : ''
 
    // ข้อ 1 ราคากลาง
    lines.push({
       no: 1,
-      label: 'ราคากลาง',
+      label: boonDay ? 'ราคากลาง (อัตรางานบุญ)' : 'ราคากลาง',
       amount: standardPrice === null ? null : standardPrice * trips,
       formula: standardPrice === null ? 'ยังไม่มีข้อมูลราคากลางของจุดออกรถนี้'
-         : sameVenue ? `${fmt(standardPrice)} บาท (ราคากลาง ${fmt(fullStandardPrice)} บาท · ${sameNote} ปรับเป็น ${fmt(standardPrice)} บาท)`
+         // พักค้าง 1+2: ข้อความตามที่ผู้ขอเขียน (2026-12-20) "ราคากลาง 13,000 บาท เกิน 3,500 บาท • เบิกได้อัตรางานบุญบูชาข้าวพระ คือ 4,000 บาท"
+         : boonDay && mode === MODE_OVERNIGHT ? `ราคากลาง ${fmt(fullStandardPrice)} บาท เกิน ${fmt(BOON_RATE_OVERNIGHT_OVER[cls])} บาท • เบิกได้อัตรางานบุญบูชาข้าวพระ คือ ${fmt(standardPrice)} บาท`
+         : boonDay ? `${boon.formula}` + (sameVenue && standardPrice < boon.price ? ` · ${sameNote} ปรับเป็น ${fmt(standardPrice)} บาท` : '')
+         : sameVenue && standardPrice < fullStandardPrice ? `${fmt(standardPrice)} บาท (ราคากลาง ${fmt(fullStandardPrice)} บาท · ${sameNote} ปรับเป็น ${fmt(standardPrice)} บาท)`
          : capped ? `${fmt(standardPrice)} บาท${perTrip} (ราคากลาง ${fmt(fullStandardPrice)} บาท เกิน ${fmt(cap)} บาท ไป-กลับปรับเป็น ${fmt(cap)} บาท)`
             : `${fmt(standardPrice)} บาท${perTrip}`,
    })
@@ -473,15 +573,35 @@ export function calculateFare({
    {
       // ข้อ 2 ค่าน้ำมันที่เพิ่มขึ้น — ไป-กลับและพักค้างใช้สูตรเดียวกัน
       // (ไป-กลับเคยรวมข้อ 2 + 3 เป็น "ส่วนต่างค่าน้ำมัน" 2026-11-26 — ผู้ขอให้แยกกลับเหมือนพักค้าง 2026-11-28)
-      if (sameVenue) {
+      const dayActivities = days.flatMap(d => d.activities)
+      const cmp = mode === MODE_ROUND_TRIP && fuelPrice !== null && usesFuelDiff(origin, dayActivities)
+         ? venueFuelCompare(dayActivities, origin, vehicleType, fuelPrice) : null
+      const nearText = nearVenueNoFuelText(cmp, origin, vehicleType, fuelPrice)
+      if (boonDay) {
+         // ใช้อัตรางานบุญ = ไม่มีค่าน้ำมันที่เพิ่มขึ้น (ผู้ขอ 2026-12-20): พักค้าง 1+2 ที่ราคากลางเกินเกณฑ์ และไป-กลับ 1 ม.ค.
+         lines.push({ no: 2, label: 'ค่าน้ำมันที่เพิ่มขึ้น', amount: 0, formula: 'ไม่มีค่าน้ำมันที่เพิ่มขึ้น เนื่องจากเบิกอัตรางานบุญบูชาข้าวพระ' })
+      } else if (sameVenue) {
          lines.push({ no: 2, label: 'ค่าน้ำมันที่เพิ่มขึ้น', amount: 0, quietZero: true, formula: `ไม่มีค่าน้ำมันที่เพิ่มขึ้น เนื่องจาก${sameNote}` })
       } else if (origin.toWat === null) {
          lines.push({ no: 2, label: 'ค่าน้ำมันที่เพิ่มขึ้น', amount: 0, noData: true, quietZero: true, formula: `ไม่มีข้อมูลระยะทางมาวัดพธก.${NO_DATA_NOTE}` })
       } else if (fuelPrice === null) {
          lines.push({ no: 2, label: 'ค่าน้ำมันที่เพิ่มขึ้น', amount: null, formula: 'ยังไม่ได้ราคาน้ำมัน' })
+      } else if (nearText) {
+         lines.push({ no: 2, label: 'ค่าน้ำมันที่เพิ่มขึ้น', amount: 0, quietZero: true, formula: nearText })
+      } else if (cmp) {
+         // จังหวัดใน FUEL_DIFF_PROVINCES: ส่วนต่างค่าน้ำมัน ใช้ระยะจริง (ไม่ใช้เพดาน 220 กม.)
+         const rate = FUEL_RATES[vehicleType]
+         lines.push({
+            no: 2,
+            label: 'ค่าน้ำมันที่เพิ่มขึ้น',
+            amount: Math.ceil(Math.round((cmp.venueCost - cmp.watCost) * 1e6) / 1e6),
+            formula: `ค่าน้ำมันไป${VENUES[cmp.far.venue]} (${fmt(cmp.far.km)} กม. × 2 ÷ ${rate} กม./ลิตร × ${fmt(fuelPrice)} บาท = ${fmt(cmp.venueCost)} บาท)`
+               + ` − ค่าน้ำมันมาวัดพระธรรมกาย (${fmt(origin.toWat)} กม. × 2 ÷ ${rate} กม./ลิตร × ${FUEL_BASE_PRICE} บาท = ${fmt(cmp.watCost)} บาท)`,
+         })
       } else {
-         // ไป-กลับ: ระยะมาวัดเกิน 220 กม. คิดจาก 220 กม. (ผู้ขอ 2026-11-28) — ส่วนที่เกินไปอยู่ในข้อ 3
-         const km2 = mode === MODE_ROUND_TRIP && !noCapDay ? Math.min(origin.toWat, ROUND_TRIP_BASE_KM_CAP) : origin.toWat
+         // ไป-กลับ: ระยะมาวัดเกิน 220 กม. คิดจาก 220 กม. เฉพาะเมื่อราคากลางเกินเพดาน (ตู้ 3,500 / บัส 13,000)
+         // ราคากลางไม่เกินเพดาน = ระยะมาวัดเต็ม (ผู้ขอ 2026-12-16 — เดิมใช้ 220 ทุกจุด)
+         const km2 = capped ? Math.min(origin.toWat, ROUND_TRIP_BASE_KM_CAP) : origin.toWat
          const oneTrip = Math.ceil(km2 * 2 / FUEL_RATES[vehicleType] * Math.max(0, fuelPrice - FUEL_BASE_PRICE))
          lines.push({
             no: 2,
@@ -490,7 +610,7 @@ export function calculateFare({
             formula: fuelPrice <= FUEL_BASE_PRICE
                ? `ราคาน้ำมัน ${fmt(fuelPrice)} ไม่เกินราคาฐาน ${FUEL_BASE_PRICE} บาท`
                : `${fmt(km2)} กม. × 2 ÷ ${FUEL_RATES[vehicleType]} กม./ลิตร × (${fmt(fuelPrice)} − ${FUEL_BASE_PRICE}) บาท`
-                  + (km2 < origin.toWat ? ` (ระยะมาวัด ${fmt(origin.toWat)} กม. ไป-กลับคิดไม่เกิน ${ROUND_TRIP_BASE_KM_CAP} กม.)` : '')
+                  + (km2 < origin.toWat ? ` (ระยะมาวัด ${fmt(origin.toWat)} กม. ราคากลางเกิน ${fmt(cap)} บาท ไป-กลับคิดไม่เกิน ${ROUND_TRIP_BASE_KM_CAP} กม.)` : '')
                   + (trips > 1 ? ` = ${fmt(oneTrip)}${perTrip}` : ''),
          })
       }
@@ -499,7 +619,7 @@ export function calculateFare({
 
    if (mode === MODE_ROUND_TRIP) {
       // ข้อ 3 ไป-กลับ (สูตร 3.1): (ระยะไปพื้นที่จัดงาน − ระยะมาวัด) × 2 ÷ กม./ลิตร × ราคาน้ำมันเต็ม
-      // จากพื้นที่จัดงานของกิจกรรมแรกของวัน (ผู้ขอ 2026-11-27) · เลือกได้วันเดียว
+      // ร่วม 2 กิจกรรม ใช้พื้นที่จัดงานที่ไกลกว่า (ผู้ขอ 2026-12-15) · เลือกได้วันเดียว
       days.forEach(day => lines.push(roundTripOutOfAreaLine(formatThaiDate(day.date), day.activities, origin, vehicleType, fuelPrice)))
    } else {
       // ข้อ 3 ค่าวิ่งไกลขึ้น (พักค้าง)
@@ -515,7 +635,7 @@ export function calculateFare({
          // กทม./ปริมณฑล ไม่คิดข้อ 3 — แสดงบรรทัดเดียวพร้อมเหตุผล ให้ผู้ใช้รู้ว่าไม่ได้ตกหล่น
          lines.push({
             no: 3,
-            label: 'ค่าวิ่งไกลขึ้น',
+            label: OUT_OF_AREA_NAME,
             amount: 0,
             formula: `ไม่คิดสำหรับจุดออกรถใน ${NO_OUT_OF_AREA_PROVINCES.join(' ')}`,
          })
@@ -560,16 +680,15 @@ export function calculateFare({
    // ข้อ 6 วันที่มีตั้งแต่ 2 กิจกรรม — ไป-กลับ: กิจกรรมที่ติ๊กในวันนั้น
    // (ผู้ขอฟีเจอร์แจ้ง 2026-11-13 "รถไปกลับ ถ้าไป 2 กิจกรรม จะได้ค่าร่วมงาน 2 กิจกรรมด้วย")
    // · พักค้าง: กิจกรรมจัดรถทั้งหมดในตารางของวันที่พัก (ถือว่าร่วมทุกกิจกรรม)
+   const twoActivitiesRate = date => (TWO_ACTIVITIES_RATE_BY_DAY[date] || FLAT_RATES.twoActivitiesSameDay)[cls]
    const multiDays = days.filter(d => d.activities.length >= 2)
    if (multiDays.length) {
       lines.push({
          no: 6,
          label: 'ค่าร่วมงาน 2 กิจกรรมในวันเดียวกัน',
-         amount: FLAT_RATES.twoActivitiesSameDay[cls] * multiDays.length,
-         // วันเดียวเขียนแค่ "500 บาท (6 ม.ค. 70)" ไม่มี "× 1 วัน" (ผู้ขอฟีเจอร์แจ้ง 2026-11-13)
-         formula: `${fmt(FLAT_RATES.twoActivitiesSameDay[cls])} บาท`
-            + (multiDays.length > 1 ? ` × ${multiDays.length} วัน` : '')
-            + ` (${multiDays.map(d => formatThaiDate(d.date)).join(', ')})`,
+         // อัตราขึ้นกับวัน (17 ม.ค. ตู้ 300 / บัส 500) · เขียน "500 บาท (6 ม.ค. 70)" ไม่มี "× 1 วัน" (ผู้ขอฟีเจอร์แจ้ง 2026-11-13)
+         amount: multiDays.reduce((sum, d) => sum + twoActivitiesRate(d.date), 0),
+         formula: multiDays.map(d => `${fmt(twoActivitiesRate(d.date))} บาท (${formatThaiDate(d.date)})`).join(' + '),
       })
    }
 

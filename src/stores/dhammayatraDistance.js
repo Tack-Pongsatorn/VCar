@@ -16,6 +16,13 @@
 //   - กทม./ห้วยขวาง, นนทบุรี/เมืองนนทบุรี, ปทุมธานี/คลองหลวง, สมุทรปราการ/เมืองสมุทรปราการ → ไม่มีระยะทางไปพื้นที่จัดงาน
 //   - ชลบุรี/เกาะสีชัง, ตราด/เกาะกูด, พังงา/เกาะยาว → ไม่มีข้อมูลเลย
 //   - ตราด/เกาะช้าง, กระบี่/เกาะลันตา, สุราษฎร์ธานี/เกาะสมุย → ไม่มีระยะทางมาวัดพธก.
+//
+// ปรับตามผู้ขอ 2026-12-15 (ทับค่าจาก xlsx): เชียงราย/เวียงแก่น ระยะมาวัด 808 (เดิม 933 · ไฟล์ราคากลางเดิม 788)
+// เพิ่มตามผู้ขอ 2026-12-15 (xlsx เว้นว่าง): สุราษฎร์ธานี/บ้านตาขุน ระยะไปพื้นที่จัดงาน 704 / 674 / 677 / 685
+// แก้ค่าที่พิมพ์ผิดใน xlsx ตามผู้ขอ 2026-12-15: เชียงราย/พาน → วัดโบสถ์บน 744 (xlsx 106) · ลำปาง/เมืองลำปาง → บางปลา 578 (xlsx 69)
+//   · มหาสารคาม/บรบือ → วัดโบสถ์บน 451 (xlsx 45) · ปัตตานี/แม่ลาน → โลตัสแลนด์ 1082 (xlsx 740)
+//   · กาญจนบุรี/ไทรโยค → โลตัสแลนด์ 120 (xlsx 199) · เพชรบูรณ์/วิเชียรบุรี → โลตัสแลนด์ 259 (xlsx 362)
+//   · ขอนแก่น/หนองนาคำ → วัดโบสถ์บน 469 (xlsx 562) · อุบลราชธานี/สำโรง → บางนางแท่น 601 (xlsx 512), วัดโบสถ์บน 577 (xlsx 487)
 export default [
    { region: 'กทม.', province: 'กทม.', amphur: 'ห้วยขวาง', toWat: 50.2, lotusland: null, bangnangtaen: null, watbotbon: null, bangpla: null },
    { region: 'กทม.', province: 'นนทบุรี', amphur: 'เมืองนนทบุรี', toWat: 37.9, lotusland: null, bangnangtaen: null, watbotbon: null, bangpla: null },
@@ -100,14 +107,14 @@ export default [
    { region: 'เหนือ', province: 'เชียงราย', amphur: 'เทิง', toWat: 750, lotusland: 728, bangnangtaen: 798, watbotbon: 774, bangpla: 761 },
    { region: 'เหนือ', province: 'เชียงราย', amphur: 'ป่าแดด', toWat: 709, lotusland: 685, bangnangtaen: 756, watbotbon: 731, bangpla: 718 },
    { region: 'เหนือ', province: 'เชียงราย', amphur: 'พญาเม็งราย', toWat: 767, lotusland: 747, bangnangtaen: 817, watbotbon: 793, bangpla: 780 },
-   { region: 'เหนือ', province: 'เชียงราย', amphur: 'พาน', toWat: 708, lotusland: 691, bangnangtaen: 756, watbotbon: 106, bangpla: 723 },
+   { region: 'เหนือ', province: 'เชียงราย', amphur: 'พาน', toWat: 708, lotusland: 691, bangnangtaen: 756, watbotbon: 744, bangpla: 723 },
    { region: 'เหนือ', province: 'เชียงราย', amphur: 'เมืองเชียงราย', toWat: 754, lotusland: 736, bangnangtaen: 806, watbotbon: 782, bangpla: 769 },
    { region: 'เหนือ', province: 'เชียงราย', amphur: 'แม่จัน', toWat: 782, lotusland: 781, bangnangtaen: 851, watbotbon: 827, bangpla: 814 },
    { region: 'เหนือ', province: 'เชียงราย', amphur: 'แม่ฟ้าหลวง', toWat: 803, lotusland: 805, bangnangtaen: 874, watbotbon: 850, bangpla: 837 },
    { region: 'เหนือ', province: 'เชียงราย', amphur: 'แม่ลาว', toWat: 742, lotusland: 719, bangnangtaen: 786, watbotbon: 762, bangpla: 749 },
    { region: 'เหนือ', province: 'เชียงราย', amphur: 'แม่สรวย', toWat: 744, lotusland: 741, bangnangtaen: 811, watbotbon: 786, bangpla: 774 },
    { region: 'เหนือ', province: 'เชียงราย', amphur: 'แม่สาย', toWat: 815, lotusland: 794, bangnangtaen: 864, watbotbon: 839, bangpla: 827 },
-   { region: 'เหนือ', province: 'เชียงราย', amphur: 'เวียงแก่น', toWat: 933, lotusland: 773, bangnangtaen: 843, watbotbon: 819, bangpla: 806 },
+   { region: 'เหนือ', province: 'เชียงราย', amphur: 'เวียงแก่น', toWat: 808, lotusland: 773, bangnangtaen: 843, watbotbon: 819, bangpla: 806 },
    { region: 'เหนือ', province: 'เชียงราย', amphur: 'เวียงชัย', toWat: 765, lotusland: 756, bangnangtaen: 826, watbotbon: 802, bangpla: 789 },
    { region: 'เหนือ', province: 'เชียงราย', amphur: 'เวียงเชียงรุ้ง', toWat: 785, lotusland: 761, bangnangtaen: 831, watbotbon: 807, bangpla: 794 },
    { region: 'เหนือ', province: 'เชียงราย', amphur: 'เวียงป่าเป้า', toWat: 710, lotusland: 715, bangnangtaen: 785, watbotbon: 760, bangpla: 748 },
@@ -211,7 +218,7 @@ export default [
    { region: 'เหนือ', province: 'เพชรบูรณ์', amphur: 'บึงสามพัน', toWat: 222, lotusland: 276, bangnangtaen: 315, watbotbon: 291, bangpla: 288 },
    { region: 'เหนือ', province: 'เพชรบูรณ์', amphur: 'เมืองเพชรบูรณ์', toWat: 306, lotusland: 359, bangnangtaen: 376, watbotbon: 351, bangpla: 361 },
    { region: 'เหนือ', province: 'เพชรบูรณ์', amphur: 'วังโป่ง', toWat: 292, lotusland: 317, bangnangtaen: 356, watbotbon: 332, bangpla: 329 },
-   { region: 'เหนือ', province: 'เพชรบูรณ์', amphur: 'วิเชียรบุรี', toWat: 212, lotusland: 362, bangnangtaen: 284, watbotbon: 260, bangpla: 270 },
+   { region: 'เหนือ', province: 'เพชรบูรณ์', amphur: 'วิเชียรบุรี', toWat: 212, lotusland: 259, bangnangtaen: 284, watbotbon: 260, bangpla: 270 },
    { region: 'เหนือ', province: 'เพชรบูรณ์', amphur: 'ศรีเทพ', toWat: 182, lotusland: 248, bangnangtaen: 259, watbotbon: 235, bangpla: 245 },
    { region: 'เหนือ', province: 'เพชรบูรณ์', amphur: 'หนองไผ่', toWat: 245, lotusland: 306, bangnangtaen: 322, watbotbon: 298, bangpla: 308 },
    { region: 'เหนือ', province: 'เพชรบูรณ์', amphur: 'หล่มเก่า', toWat: 362, lotusland: 443, bangnangtaen: 460, watbotbon: 436, bangpla: 445 },
@@ -236,7 +243,7 @@ export default [
    { region: 'เหนือ', province: 'ลำปาง', amphur: 'แจ้ห่ม', toWat: 622, lotusland: 617, bangnangtaen: 687, watbotbon: 663, bangpla: 650 },
    { region: 'เหนือ', province: 'ลำปาง', amphur: 'เถิน', toWat: 479, lotusland: 489, bangnangtaen: 559, watbotbon: 535, bangpla: 522 },
    { region: 'เหนือ', province: 'ลำปาง', amphur: 'เมืองปาน', toWat: 627, lotusland: 624, bangnangtaen: 694, watbotbon: 670, bangpla: 657 },
-   { region: 'เหนือ', province: 'ลำปาง', amphur: 'เมืองลำปาง', toWat: 566, lotusland: 576, bangnangtaen: 648, watbotbon: 622, bangpla: 69 },
+   { region: 'เหนือ', province: 'ลำปาง', amphur: 'เมืองลำปาง', toWat: 566, lotusland: 576, bangnangtaen: 648, watbotbon: 622, bangpla: 578 },
    { region: 'เหนือ', province: 'ลำปาง', amphur: 'แม่ทะ', toWat: 560, lotusland: 568, bangnangtaen: 625, watbotbon: 594, bangpla: 601 },
    { region: 'เหนือ', province: 'ลำปาง', amphur: 'แม่พริก', toWat: 460, lotusland: 463, bangnangtaen: 533, watbotbon: 509, bangpla: 496 },
    { region: 'เหนือ', province: 'ลำปาง', amphur: 'แม่เมาะ', toWat: 582, lotusland: 614, bangnangtaen: 684, watbotbon: 660, bangpla: 647 },
@@ -317,7 +324,7 @@ export default [
    { region: 'อีสาน', province: 'ขอนแก่น', amphur: 'แวงน้อย', toWat: 327, lotusland: 390, bangnangtaen: 389, watbotbon: 365, bangpla: 374 },
    { region: 'อีสาน', province: 'ขอนแก่น', amphur: 'แวงใหญ่', toWat: 352, lotusland: 420, bangnangtaen: 419, watbotbon: 395, bangpla: 405 },
    { region: 'อีสาน', province: 'ขอนแก่น', amphur: 'สีชมพู', toWat: 422, lotusland: 493, bangnangtaen: 492, watbotbon: 468, bangpla: 478 },
-   { region: 'อีสาน', province: 'ขอนแก่น', amphur: 'หนองนาคำ', toWat: 426, lotusland: 501, bangnangtaen: 500, watbotbon: 562, bangpla: 485 },
+   { region: 'อีสาน', province: 'ขอนแก่น', amphur: 'หนองนาคำ', toWat: 426, lotusland: 501, bangnangtaen: 500, watbotbon: 469, bangpla: 485 },
    { region: 'อีสาน', province: 'ขอนแก่น', amphur: 'หนองเรือ', toWat: 388, lotusland: 466, bangnangtaen: 465, watbotbon: 441, bangpla: 450 },
    { region: 'อีสาน', province: 'ขอนแก่น', amphur: 'หนองสองห้อง', toWat: 344, lotusland: 409, bangnangtaen: 408, watbotbon: 383, bangpla: 393 },
    { region: 'อีสาน', province: 'ขอนแก่น', amphur: 'อุบลรัตน์', toWat: 451, lotusland: 522, bangnangtaen: 519, watbotbon: 495, bangpla: 505 },
@@ -413,7 +420,7 @@ export default [
    { region: 'อีสาน', province: 'มหาสารคาม', amphur: 'เชียงยืน', toWat: 431, lotusland: 495, bangnangtaen: 494, watbotbon: 470, bangpla: 480 },
    { region: 'อีสาน', province: 'มหาสารคาม', amphur: 'นาเชือก', toWat: 378, lotusland: 447, bangnangtaen: 446, watbotbon: 421, bangpla: 431 },
    { region: 'อีสาน', province: 'มหาสารคาม', amphur: 'นาดูน', toWat: 392, lotusland: 465, bangnangtaen: 464, watbotbon: 439, bangpla: 449 },
-   { region: 'อีสาน', province: 'มหาสารคาม', amphur: 'บรบือ', toWat: 401, lotusland: 480, bangnangtaen: 479, watbotbon: 45, bangpla: 465 },
+   { region: 'อีสาน', province: 'มหาสารคาม', amphur: 'บรบือ', toWat: 401, lotusland: 480, bangnangtaen: 479, watbotbon: 451, bangpla: 465 },
    { region: 'อีสาน', province: 'มหาสารคาม', amphur: 'พยัคฆภูมิพิสัย', toWat: 363, lotusland: 437, bangnangtaen: 436, watbotbon: 411, bangpla: 421 },
    { region: 'อีสาน', province: 'มหาสารคาม', amphur: 'เมืองมหาสารคาม', toWat: 426, lotusland: 497, bangnangtaen: 496, watbotbon: 471, bangpla: 481 },
    { region: 'อีสาน', province: 'มหาสารคาม', amphur: 'ยางสีสุราช', toWat: 386, lotusland: 449, bangnangtaen: 448, watbotbon: 424, bangpla: 434 },
@@ -589,7 +596,7 @@ export default [
    { region: 'อีสาน', province: 'อุบลราชธานี', amphur: 'วารินชำราบ', toWat: 554, lotusland: 627, bangnangtaen: 626, watbotbon: 598, bangpla: 611 },
    { region: 'อีสาน', province: 'อุบลราชธานี', amphur: 'ศรีเมืองใหม่', toWat: 627, lotusland: 711, bangnangtaen: 710, watbotbon: 686, bangpla: 696 },
    { region: 'อีสาน', province: 'อุบลราชธานี', amphur: 'สว่างวีระวงศ์', toWat: 611, lotusland: 649, bangnangtaen: 648, watbotbon: 624, bangpla: 634 },
-   { region: 'อีสาน', province: 'อุบลราชธานี', amphur: 'สำโรง', toWat: 533, lotusland: 599, bangnangtaen: 512, watbotbon: 487, bangpla: 583 },
+   { region: 'อีสาน', province: 'อุบลราชธานี', amphur: 'สำโรง', toWat: 533, lotusland: 599, bangnangtaen: 601, watbotbon: 577, bangpla: 583 },
    { region: 'อีสาน', province: 'อุบลราชธานี', amphur: 'สิรินธร', toWat: 621, lotusland: 690, bangnangtaen: 689, watbotbon: 664, bangpla: 674 },
    { region: 'อีสาน', province: 'อุบลราชธานี', amphur: 'เหล่าเสือโก้ก', toWat: 592, lotusland: 660, bangnangtaen: 659, watbotbon: 641, bangpla: 644 },
    { region: 'อีสาน', province: 'บึงกาฬ', amphur: 'เซกา', toWat: 655, lotusland: 723, bangnangtaen: 722, watbotbon: 698, bangpla: 708 },
@@ -671,7 +678,7 @@ export default [
    { region: 'ตะวันตก', province: 'กาญจนบุรี', amphur: 'ทองผาภูมิ', toWat: 292, lotusland: 225, bangnangtaen: 253, watbotbon: 275, bangpla: 242 },
    { region: 'ตะวันตก', province: 'กาญจนบุรี', amphur: 'ท่าม่วง', toWat: 135, lotusland: 77, bangnangtaen: 87, watbotbon: 109, bangpla: 87 },
    { region: 'ตะวันตก', province: 'กาญจนบุรี', amphur: 'ท่ามะกา', toWat: 126, lotusland: 57, bangnangtaen: 66, watbotbon: 88, bangpla: 59 },
-   { region: 'ตะวันตก', province: 'กาญจนบุรี', amphur: 'ไทรโยค', toWat: 198, lotusland: 199, bangnangtaen: 147, watbotbon: 170, bangpla: 136 },
+   { region: 'ตะวันตก', province: 'กาญจนบุรี', amphur: 'ไทรโยค', toWat: 198, lotusland: 120, bangnangtaen: 147, watbotbon: 170, bangpla: 136 },
    { region: 'ตะวันตก', province: 'กาญจนบุรี', amphur: 'บ่อพลอย', toWat: 170, lotusland: 93, bangnangtaen: 148, watbotbon: 165, bangpla: 122 },
    { region: 'ตะวันตก', province: 'กาญจนบุรี', amphur: 'พนมทวน', toWat: 126, lotusland: 56, bangnangtaen: 100, watbotbon: 118, bangpla: 72 },
    { region: 'ตะวันตก', province: 'กาญจนบุรี', amphur: 'เมืองกาญจนบุรี', toWat: 145, lotusland: 99, bangnangtaen: 127, watbotbon: 149, bangpla: 116 },
@@ -797,7 +804,7 @@ export default [
    { region: 'ใต้', province: 'ปัตตานี', amphur: 'ปะนาเระ', toWat: 1123, lotusland: 1108, bangnangtaen: 1075, watbotbon: 1078, bangpla: 1086 },
    { region: 'ใต้', province: 'ปัตตานี', amphur: 'มายอ', toWat: 1111, lotusland: 1090, bangnangtaen: 1060, watbotbon: 1064, bangpla: 1071 },
    { region: 'ใต้', province: 'ปัตตานี', amphur: 'เมืองปัตตานี', toWat: 1090, lotusland: 1078, bangnangtaen: 1043, watbotbon: 1046, bangpla: 1054 },
-   { region: 'ใต้', province: 'ปัตตานี', amphur: 'แม่ลาน', toWat: 1099, lotusland: 740, bangnangtaen: 1051, watbotbon: 1054, bangpla: 1062 },
+   { region: 'ใต้', province: 'ปัตตานี', amphur: 'แม่ลาน', toWat: 1099, lotusland: 1082, bangnangtaen: 1051, watbotbon: 1054, bangpla: 1062 },
    { region: 'ใต้', province: 'ปัตตานี', amphur: 'ไม้แก่น', toWat: 1152, lotusland: 1131, bangnangtaen: 1101, watbotbon: 1104, bangpla: 1112 },
    { region: 'ใต้', province: 'ปัตตานี', amphur: 'ยะรัง', toWat: 1097, lotusland: 1087, bangnangtaen: 1057, watbotbon: 1060, bangpla: 1068 },
    { region: 'ใต้', province: 'ปัตตานี', amphur: 'ยะหริ่ง', toWat: 1106, lotusland: 1089, bangnangtaen: 1059, watbotbon: 1062, bangpla: 1070 },
@@ -871,7 +878,7 @@ export default [
    { region: 'ใต้', province: 'สุราษฎร์ธานี', amphur: 'ดอนสัก', toWat: 779, lotusland: 717, bangnangtaen: 687, watbotbon: 690, bangpla: 698 },
    { region: 'ใต้', province: 'สุราษฎร์ธานี', amphur: 'ท่าฉาง', toWat: 661, lotusland: 650, bangnangtaen: 620, watbotbon: 623, bangpla: 631 },
    { region: 'ใต้', province: 'สุราษฎร์ธานี', amphur: 'ท่าชนะ', toWat: 628, lotusland: 622, bangnangtaen: 592, watbotbon: 595, bangpla: 603 },
-   { region: 'ใต้', province: 'สุราษฎร์ธานี', amphur: 'บ้านตาขุน', toWat: 725, lotusland: null, bangnangtaen: null, watbotbon: null, bangpla: null },
+   { region: 'ใต้', province: 'สุราษฎร์ธานี', amphur: 'บ้านตาขุน', toWat: 725, lotusland: 704, bangnangtaen: 674, watbotbon: 677, bangpla: 685 },
    { region: 'ใต้', province: 'สุราษฎร์ธานี', amphur: 'บ้านนาเดิม', toWat: 710, lotusland: 684, bangnangtaen: 654, watbotbon: 657, bangpla: 665 },
    { region: 'ใต้', province: 'สุราษฎร์ธานี', amphur: 'บ้านนาสาร', toWat: 727, lotusland: 707, bangnangtaen: 677, watbotbon: 680, bangpla: 688 },
    { region: 'ใต้', province: 'สุราษฎร์ธานี', amphur: 'พนม', toWat: 737, lotusland: 741, bangnangtaen: 711, watbotbon: 714, bangpla: 722 },
