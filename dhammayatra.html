@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="th" class="notranslate" translate="no">
+
+<!--
+    หน้า HTML แยกของ /dhammayatra — มีไว้เพื่อการ์ดตัวอย่างลิงก์ (LINE / Facebook) เท่านั้น
+    ตัวดึงการ์ดของ LINE อ่านแค่ HTML ไม่รัน JavaScript ถ้าใช้ index.html ร่วมกัน การ์ดจะขึ้นชื่องาน V-Star (กฐิน) ของหน้า /
+    แอปข้างในเหมือน index.html ทุกอย่าง (โหลด /src/main.ts ตัวเดียวกัน router เลือกหน้าจาก URL เอง)
+    firebase.json rewrite /dhammayatra → /dhammayatra.html · vite.config.ts build ทั้งสองไฟล์ (rollupOptions.input)
+    แก้ส่วน <head> ของ index.html (เช่น meta text-scale, favicon) ต้องแก้ไฟล์นี้ตามด้วย
+-->
+<head>
+    <meta charset="UTF-8" />
+    <link rel="icon" href="https://www.dhammakaya.net/img/header/dhammakaya-logo-small.jpg" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <!-- ล็อกขนาดตัวอักษร — เหมือน index.html -->
+    <meta name="text-scale" content="scale" />
+    <meta name="google" content="notranslate" />
+    <title>คำนวณค่ารถงานธรรมยาตรา</title>
+    <meta name="description" content="วันที่ 2–31 มกราคม 2570 · เลือกจุดออกรถ ประเภทรถ และกิจกรรม ดูค่ารถที่เบิกได้ทันที" />
+
+    <!-- Open Graph — คุมข้อความการ์ด preview ของ LINE / Facebook -->
+    <meta property="og:type" content="website" />
+    <meta property="og:url" content="https://mbus-rate.web.app/dhammayatra" />
+    <meta property="og:title" content="คำนวณค่ารถงานธรรมยาตราปีที่ 15" />
+    <meta property="og:description" content="วันที่ 2–31 มกราคม 2570 · เลือกจุดออกรถ ประเภทรถ และกิจกรรม ดูค่ารถที่เบิกได้ทันที" />
+    <meta property="og:site_name" content="งานธรรมยาตรา 2570" />
+    <meta property="og:locale" content="th_TH" />
+
+    <!-- Twitter / X -->
+    <meta name="twitter:card" content="summary" />
+    <meta name="twitter:title" content="คำนวณค่ารถงานธรรมยาตราปีที่ 15" />
+    <meta name="twitter:description" content="วันที่ 2–31 มกราคม 2570 · เลือกจุดออกรถ ประเภทรถ และกิจกรรม ดูค่ารถที่เบิกได้ทันที" />
+</head>
+
+<body class="notranslate">
+    <div id="app"></div>
+    <script type="module" src="/src/main.ts"></script>
+</body>
+
+</html>

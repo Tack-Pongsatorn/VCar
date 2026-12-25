@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- ตัวเทียบผล JS ↔ C# (ไม่ใช่ส่วนที่นำไปใช้งาน) -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>disable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../DhammayatraFare/DhammayatraFare.csproj" />
+  </ItemGroup>
+</Project>

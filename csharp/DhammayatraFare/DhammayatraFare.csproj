@@ -1,0 +1,10 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- C# 7.3 + .NET Standard 2.0 = ใช้ได้กับ .NET Framework 4.6.1 ขึ้นไป และ .NET Core / .NET 5+ -->
+  <PropertyGroup>
+    <TargetFramework>netstandard2.0</TargetFramework>
+    <LangVersion>7.3</LangVersion>
+    <RootNamespace>Dhammayatra.Fare</RootNamespace>
+    <AssemblyName>Dhammayatra.Fare</AssemblyName>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+  </PropertyGroup>
+</Project>
